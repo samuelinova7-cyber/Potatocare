@@ -34,14 +34,25 @@ import {
   playSoftClick,
   playUndo,
 } from './utils/sounds';
+import {
+  checkAndNotifyDueMedications,
+  getNotificationStatus,
+  registerServiceWorker,
+  requestNotificationPermission,
+  showFriendlyNotification,
+  updateAppBadge,
+  type NotificationStatus,
+} from './utils/reminders';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { TamagotchiStage } from './components/TamagotchiStage';
 import { MedicationList } from './components/MedicationList';
 import { WardrobeModal } from './components/WardrobeModal';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { LevelUpModal } from './components/LevelUpModal';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import type { PotatoMood } from './components/PotatoCharacter';
 import type { KittenVariant } from './components/KittenCharacter';
+import potatoAppIcon from './assets/images/potato_care_app_icon_1798548411213.jpg';
 
 const CONFETTI_COLORS = ['#FF699D', '#FFD15C', '#B185F0', '#4ADE80', '#FF9EC2', '#6CB8F6'];
 
@@ -59,6 +70,12 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('meds');
+  const [notificationStatus, setNotificationStatus] = useState<NotificationStatus>(() =>
+    getNotificationStatus()
+  );
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [levelUpData, setLevelUpData] = useState<{
     level: number;
     accessory: AccessoryDef | null;
@@ -69,24 +86,53 @@ export default function App() {
   const shepardTimerRef = useRef<number | null>(null);
   const msgTimerRef = useRef<number | null>(null);
 
+  // Register PWA service worker once
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
+  // Track online/offline status gently
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
   // Persist everything to localStorage on change
   useEffect(() => {
     saveState(state);
   }, [state]);
 
-  // Automatic daily reset check (on focus + every minute)
+  // Sync home screen / taskbar app badge with pending count
   useEffect(() => {
-    const checkDate = () => {
+    const pendingCount = state.medications.filter((m) => !m.takenToday).length;
+    updateAppBadge(pendingCount);
+  }, [state.medications]);
+
+  // Automatic daily reset & medication reminder check (on focus + every 30s)
+  useEffect(() => {
+    const tick = () => {
       const today = getTodayKey();
       setState((prev) => (prev.lastDate !== today ? applyDailyReset(prev, today) : prev));
+      checkAndNotifyDueMedications(
+        state.medications,
+        today,
+        state.petName,
+        state.remindersEnabled
+      );
     };
-    window.addEventListener('focus', checkDate);
-    const interval = window.setInterval(checkDate, 60_000);
+    window.addEventListener('focus', tick);
+    const interval = window.setInterval(tick, 30_000);
     return () => {
-      window.removeEventListener('focus', checkDate);
+      window.removeEventListener('focus', tick);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [state.medications, state.petName, state.remindersEnabled]);
 
   // Clean up timers on unmount
   useEffect(() => {
@@ -203,15 +249,15 @@ export default function App() {
     }, 1300);
   }, []);
 
-  const spawnConfetti = useCallback((count = 22) => {
+  const spawnConfetti = useCallback((count = 22, originX = 50, originY = 48) => {
     const shapes: ConfettiPiece['shape'][] = ['star', 'heart', 'circle'];
     const batch: ConfettiPiece[] = Array.from({ length: count }).map((_, i) => {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
       const dist = 65 + Math.random() * 115;
       return {
         id: `${Date.now()}-c-${Math.random()}-${i}`,
-        xPercent: 50,
-        yPercent: 48,
+        xPercent: originX,
+        yPercent: originY,
         tx: Math.cos(angle) * dist,
         ty: Math.sin(angle) * dist - 42,
         rot: (Math.random() - 0.5) * 420,
@@ -226,6 +272,13 @@ export default function App() {
       setConfetti((prev) => prev.filter((item) => !ids.has(item.id)));
     }, 1250);
   }, []);
+
+  /** Cute multi-burst golden fireworks when the entire day checklist hits 100%! */
+  const spawnDayCompleteFireworks = useCallback(() => {
+    spawnConfetti(22, 26, 36);
+    window.setTimeout(() => spawnConfetti(24, 74, 34), 220);
+    window.setTimeout(() => spawnConfetti(26, 50, 28), 460);
+  }, [spawnConfetti]);
 
   const spawnFloatingReward = useCallback(
     (text: string, subText?: string, kind: FloatingReward['kind'] = 'heal', xPercent = 50) => {
@@ -325,6 +378,7 @@ export default function App() {
     playPotionChime(state.soundEnabled);
     window.setTimeout(() => playShepardCheer(state.soundEnabled), 160);
     if (giveDailyBonus) {
+      spawnDayCompleteFireworks();
       window.setTimeout(() => playDayCompleteFanfare(state.soundEnabled), 420);
     }
 
@@ -493,6 +547,43 @@ export default function App() {
     });
   };
 
+  const handleToggleReminders = async () => {
+    playSoftClick(state.soundEnabled);
+    if (state.remindersEnabled && notificationStatus === 'granted') {
+      setState((prev) => ({ ...prev, remindersEnabled: false }));
+      setTempStatus('Lembretes por notificação pausados.');
+      return;
+    }
+
+    const perm = await requestNotificationPermission();
+    setNotificationStatus(perm);
+    if (perm === 'granted') {
+      setState((prev) => ({ ...prev, remindersEnabled: true }));
+      showFriendlyNotification(
+        `${state.petName} Care — Lembretes ativados!`,
+        `Vou avisar você nos horários certinhos. O Shepard já está pronto para comemorar!`
+      );
+      setTempStatus('Lembretes ativados! Avisaremos nos horários das poções.');
+    } else if (perm === 'denied') {
+      setTempStatus('Permissão negada no navegador. Libere as notificações para receber avisos.');
+    } else {
+      setTempStatus('Este navegador não oferece suporte a notificações.');
+    }
+  };
+
+  const handleTestNotification = async () => {
+    playSoftClick(state.soundEnabled);
+    const sampleMed = nextPendingMed ?? state.medications[0];
+    const timeStr = sampleMed ? sampleMed.time : '08:00';
+    const sent = await showFriendlyNotification(
+      `${state.petName}, hora da sua poção das ${timeStr}!`,
+      `O Shepard está esperando para comemorar com corações!`
+    );
+    if (sent) {
+      setTempStatus('Notificação de teste enviada!');
+    }
+  };
+
   const handleAddMedication = (med: Omit<Medication, 'id' | 'takenToday' | 'takenAt'>) => {
     playSoftClick(state.soundEnabled);
     setState((prev) => ({
@@ -612,17 +703,21 @@ export default function App() {
 
       <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-5">
         {/* Clean Top Header Bar */}
-        <header className="flex items-center justify-between gap-4 pb-4">
+        <header className="flex items-center justify-between gap-3 pb-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF8BB6] to-[#FF5C96] text-white shadow-[0_4px_0_0_#D9467B]">
-              <Heart className="h-5 w-5 fill-white" />
-            </span>
+            <img
+              src={potatoAppIcon}
+              alt="Ícone Potato Care"
+              className="h-11 w-11 shrink-0 rounded-2xl border-2 border-[#FFC2DC] object-cover shadow-[0_4px_0_0_#F2AEC9]"
+            />
             <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[#4A2538] whitespace-nowrap">
               Potato Care
             </h1>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <PWAInstallButton />
+
             <button
               type="button"
               onClick={handleToggleSound}
@@ -648,6 +743,13 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Subtle Offline Notice */}
+        {!isOnline && (
+          <div className="mb-3 rounded-2xl border border-[#F5D08A] bg-[#FFF8E6] px-4 py-2 text-center text-xs font-bold text-[#8A5A00]">
+            Modo offline ativo — seu checklist continua salvo e funcionando normalmente.
+          </div>
+        )}
 
         {/* Compact RPG Stats Strip */}
         <div className="kawaii-card mb-4 grid grid-cols-1 gap-3 rounded-[24px] p-3.5 sm:grid-cols-12 sm:items-center sm:gap-4 sm:px-5 sm:py-3.5">
@@ -737,7 +839,10 @@ export default function App() {
           <div className="lg:col-span-5">
             <MedicationList
               medications={state.medications}
+              history={state.history}
               xpRules={state.xpRules}
+              remindersEnabled={state.remindersEnabled && notificationStatus === 'granted'}
+              onEnableReminders={handleToggleReminders}
               onTakeMedication={handleTakeMedication}
               onUndoMedication={handleUndoMedication}
               onOpenSettings={handleOpenSettings}
@@ -770,11 +875,15 @@ export default function App() {
         playerName={state.playerName}
         petName={state.petName}
         soundEnabled={state.soundEnabled}
+        remindersEnabled={state.remindersEnabled}
+        notificationPermission={notificationStatus}
         medications={state.medications}
         xpRules={state.xpRules}
         onSaveProfile={handleSaveProfile}
         onSaveXpRules={handleSaveXpRules}
         onToggleSound={handleToggleSound}
+        onToggleReminders={handleToggleReminders}
+        onTestNotification={handleTestNotification}
         onAddMedication={handleAddMedication}
         onUpdateMedication={handleUpdateMedication}
         onMoveMedication={handleMoveMedication}

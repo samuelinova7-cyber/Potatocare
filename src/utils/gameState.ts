@@ -226,6 +226,7 @@ export function createInitialState(): GameState {
     xpRules: { ...DEFAULT_XP_RULES },
     history: [],
     soundEnabled: true,
+    remindersEnabled: false,
     totalMedsTakenAllTime: 0,
     totalPetsGiven: 0,
     activeAccessories: ['sprout'],

@@ -53,6 +53,7 @@ export interface GameState {
   xpRules: XpRules;
   history: DayHistoryEntry[];
   soundEnabled: boolean;
+  remindersEnabled: boolean;
   totalMedsTakenAllTime: number;
   totalPetsGiven: number;
   activeAccessories: AccessoryId[];

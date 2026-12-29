@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Bell,
+  BellOff,
   CalendarClock,
   Plus,
   RotateCcw,
@@ -29,11 +31,15 @@ interface SettingsModalProps {
   playerName: string;
   petName: string;
   soundEnabled: boolean;
+  remindersEnabled: boolean;
+  notificationPermission: 'granted' | 'denied' | 'default' | 'unsupported';
   medications: Medication[];
   xpRules: XpRules;
   onSaveProfile: (playerName: string, petName: string) => void;
   onSaveXpRules: (rules: XpRules) => void;
   onToggleSound: () => void;
+  onToggleReminders: () => void;
+  onTestNotification: () => void;
   onAddMedication: (med: Omit<Medication, 'id' | 'takenToday' | 'takenAt'>) => void;
   onUpdateMedication: (medId: string, patch: Partial<Medication>) => void;
   onMoveMedication: (medId: string, direction: 'up' | 'down') => void;
@@ -53,11 +59,15 @@ export function SettingsModal({
   playerName,
   petName,
   soundEnabled,
+  remindersEnabled,
+  notificationPermission,
   medications,
   xpRules,
   onSaveProfile,
   onSaveXpRules,
   onToggleSound,
+  onToggleReminders,
+  onTestNotification,
   onAddMedication,
   onUpdateMedication,
   onMoveMedication,
@@ -546,6 +556,54 @@ export function SettingsModal({
                       </>
                     )}
                   </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#FFE4F0] pt-3 sm:col-span-2">
+                  <div className="min-w-0">
+                    <span className="block text-sm font-bold text-[#4A2538]">
+                      Lembretes carinhosos (notificações)
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#7A4E64]">
+                      {notificationPermission === 'denied'
+                        ? 'Permissão bloqueada no navegador. Libere nas configurações do site.'
+                        : notificationPermission === 'unsupported'
+                          ? 'Este navegador não suporta notificações.'
+                          : 'Avisa nos horários exatos enquanto o app estiver aberto ou instalado.'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onToggleReminders}
+                      disabled={notificationPermission === 'unsupported'}
+                      className={`jelly-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                        remindersEnabled && notificationPermission === 'granted'
+                          ? 'jelly-btn-mint'
+                          : 'jelly-btn-cream'
+                      }`}
+                    >
+                      {remindersEnabled && notificationPermission === 'granted' ? (
+                        <>
+                          <Bell className="h-4 w-4" />
+                          Ativos
+                        </>
+                      ) : (
+                        <>
+                          <BellOff className="h-4 w-4" />
+                          Ativar
+                        </>
+                      )}
+                    </button>
+                    {notificationPermission === 'granted' && (
+                      <button
+                        type="button"
+                        onClick={onTestNotification}
+                        className="jelly-btn jelly-btn-lilac inline-flex min-h-[38px] items-center rounded-xl px-3 py-1.5 text-xs font-bold whitespace-nowrap"
+                      >
+                        Testar aviso
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

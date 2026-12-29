@@ -1,0 +1,795 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Flame, Heart, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
+import type {
+  AccessoryDef,
+  AccessoryId,
+  ConfettiPiece,
+  FloatingHeart,
+  FloatingReward,
+  GameState,
+  Medication,
+  XpRules,
+} from './types';
+import {
+  ACCESSORIES,
+  HP_DAILY_BONUS,
+  applyDailyReset,
+  calculateLevelProgress,
+  createDefaultMedications,
+  formatFriendlyDate,
+  getCurrentTimeHHMM,
+  getTodayKey,
+  getUnlockedAccessories,
+  isWithinPunctualityWindow,
+  loadState,
+  saveState,
+} from './utils/gameState';
+import {
+  playDayCompleteFanfare,
+  playLevelUpFanfare,
+  playMeow,
+  playPetPop,
+  playPotionChime,
+  playShepardCheer,
+  playSoftClick,
+  playUndo,
+} from './utils/sounds';
+import { AmbientBackdrop } from './components/AmbientBackdrop';
+import { TamagotchiStage } from './components/TamagotchiStage';
+import { MedicationList } from './components/MedicationList';
+import { WardrobeModal } from './components/WardrobeModal';
+import { SettingsModal, type SettingsTab } from './components/SettingsModal';
+import { LevelUpModal } from './components/LevelUpModal';
+import type { PotatoMood } from './components/PotatoCharacter';
+import type { KittenVariant } from './components/KittenCharacter';
+
+const CONFETTI_COLORS = ['#FF699D', '#FFD15C', '#B185F0', '#4ADE80', '#FF9EC2', '#6CB8F6'];
+
+export default function App() {
+  const [state, setState] = useState<GameState>(() => loadState());
+  const [moodOverride, setMoodOverride] = useState<PotatoMood | null>(null);
+  const [hoppingKitten, setHoppingKitten] = useState<KittenVariant | 'all' | null>(null);
+  const [shepardLoving, setShepardLoving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string>(
+    'Toque na Potato ou nos gatinhos para fazer carinho!'
+  );
+  const [floatingRewards, setFloatingRewards] = useState<FloatingReward[]>([]);
+  const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
+  const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('meds');
+  const [levelUpData, setLevelUpData] = useState<{
+    level: number;
+    accessory: AccessoryDef | null;
+  } | null>(null);
+
+  const moodTimerRef = useRef<number | null>(null);
+  const hopTimerRef = useRef<number | null>(null);
+  const shepardTimerRef = useRef<number | null>(null);
+  const msgTimerRef = useRef<number | null>(null);
+
+  // Persist everything to localStorage on change
+  useEffect(() => {
+    saveState(state);
+  }, [state]);
+
+  // Automatic daily reset check (on focus + every minute)
+  useEffect(() => {
+    const checkDate = () => {
+      const today = getTodayKey();
+      setState((prev) => (prev.lastDate !== today ? applyDailyReset(prev, today) : prev));
+    };
+    window.addEventListener('focus', checkDate);
+    const interval = window.setInterval(checkDate, 60_000);
+    return () => {
+      window.removeEventListener('focus', checkDate);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  // Clean up timers on unmount
+  useEffect(() => {
+    return () => {
+      if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
+      if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
+      if (shepardTimerRef.current) window.clearTimeout(shepardTimerRef.current);
+      if (msgTimerRef.current) window.clearTimeout(msgTimerRef.current);
+    };
+  }, []);
+
+  const levelInfo = useMemo(
+    () => calculateLevelProgress(state.xp, state.xpRules),
+    [state.xp, state.xpRules]
+  );
+
+  const nextPendingMed = useMemo(
+    () => state.medications.find((m) => !m.takenToday) ?? null,
+    [state.medications]
+  );
+
+  const allDoneToday = useMemo(
+    () => state.medications.length > 0 && state.medications.every((m) => m.takenToday),
+    [state.medications]
+  );
+
+  const nextAccessory = useMemo(
+    () => ACCESSORIES.find((a) => a.levelRequired > levelInfo.level) ?? null,
+    [levelInfo.level]
+  );
+
+  const validActiveAccessories = useMemo(() => {
+    const unlocked = getUnlockedAccessories(levelInfo.level);
+    return state.activeAccessories.filter((id) => unlocked.includes(id));
+  }, [state.activeAccessories, levelInfo.level]);
+
+  const currentMood: PotatoMood = moodOverride
+    ? moodOverride
+    : allDoneToday
+      ? 'radiant'
+      : nextPendingMed
+        ? 'sleepy'
+        : 'happy';
+
+  const setTempStatus = useCallback((msg: string, ms = 3600) => {
+    setStatusMessage(msg);
+    if (msgTimerRef.current) window.clearTimeout(msgTimerRef.current);
+    msgTimerRef.current = window.setTimeout(() => {
+      setStatusMessage('Toque na Potato ou nos gatinhos para fazer carinho!');
+    }, ms);
+  }, []);
+
+  const triggerMood = useCallback((mood: PotatoMood, durationMs = 1200) => {
+    setMoodOverride(mood);
+    if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
+    moodTimerRef.current = window.setTimeout(() => {
+      setMoodOverride(null);
+    }, durationMs);
+  }, []);
+
+  const triggerKittenHop = useCallback((target: KittenVariant | 'all', durationMs = 820) => {
+    setHoppingKitten(target);
+    if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
+    hopTimerRef.current = window.setTimeout(() => {
+      setHoppingKitten(null);
+    }, durationMs);
+  }, []);
+
+  const triggerShepardLove = useCallback((durationMs = 2600) => {
+    setShepardLoving(true);
+    if (shepardTimerRef.current) window.clearTimeout(shepardTimerRef.current);
+    shepardTimerRef.current = window.setTimeout(() => {
+      setShepardLoving(false);
+    }, durationMs);
+  }, []);
+
+  const spawnHearts = useCallback(
+    (xPercent: number, yPercent: number, count = 4) => {
+      const colors = ['#FF699D', '#FF92BE', '#C084FC', '#FFB3C6'];
+      const batch: FloatingHeart[] = Array.from({ length: count }).map((_, i) => ({
+        id: `${Date.now()}-h-${Math.random()}-${i}`,
+        xPercent: xPercent + (Math.random() - 0.5) * 12,
+        yPercent: yPercent + (Math.random() - 0.5) * 5,
+        driftPx: (Math.random() - 0.5) * 44,
+        driftY: -64 - Math.round(Math.random() * 24),
+        color: colors[i % colors.length],
+        size: 16 + Math.round(Math.random() * 10),
+      }));
+      setFloatingHearts((prev) => [...prev, ...batch]);
+      window.setTimeout(() => {
+        const ids = new Set(batch.map((b) => b.id));
+        setFloatingHearts((prev) => prev.filter((item) => !ids.has(item.id)));
+      }, 1200);
+    },
+    []
+  );
+
+  /** Hearts drifting diagonally straight from Shepard toward Potato! */
+  const spawnShepardLoveStream = useCallback(() => {
+    const colors = ['#FF4F8E', '#FF78AB', '#FFD15C', '#FF94BC'];
+    const batch: FloatingHeart[] = Array.from({ length: 5 }).map((_, i) => ({
+      id: `${Date.now()}-love-${Math.random()}-${i}`,
+      xPercent: 18 + (i % 2) * 3,
+      yPercent: 62 - i * 2,
+      driftPx: 75 + i * 16 + Math.round(Math.random() * 18),
+      driftY: -62 - Math.round(Math.random() * 34),
+      color: colors[i % colors.length],
+      size: 18 + (i % 3) * 4,
+    }));
+    setFloatingHearts((prev) => [...prev, ...batch]);
+    window.setTimeout(() => {
+      const ids = new Set(batch.map((b) => b.id));
+      setFloatingHearts((prev) => prev.filter((item) => !ids.has(item.id)));
+    }, 1300);
+  }, []);
+
+  const spawnConfetti = useCallback((count = 22) => {
+    const shapes: ConfettiPiece['shape'][] = ['star', 'heart', 'circle'];
+    const batch: ConfettiPiece[] = Array.from({ length: count }).map((_, i) => {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const dist = 65 + Math.random() * 115;
+      return {
+        id: `${Date.now()}-c-${Math.random()}-${i}`,
+        xPercent: 50,
+        yPercent: 48,
+        tx: Math.cos(angle) * dist,
+        ty: Math.sin(angle) * dist - 42,
+        rot: (Math.random() - 0.5) * 420,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        shape: shapes[i % shapes.length],
+        size: 13 + Math.round(Math.random() * 9),
+      };
+    });
+    setConfetti((prev) => [...prev, ...batch]);
+    window.setTimeout(() => {
+      const ids = new Set(batch.map((b) => b.id));
+      setConfetti((prev) => prev.filter((item) => !ids.has(item.id)));
+    }, 1250);
+  }, []);
+
+  const spawnFloatingReward = useCallback(
+    (text: string, subText?: string, kind: FloatingReward['kind'] = 'heal', xPercent = 50) => {
+      const item: FloatingReward = {
+        id: `${Date.now()}-r-${Math.random()}`,
+        text,
+        subText,
+        kind,
+        xPercent,
+      };
+      setFloatingRewards((prev) => [...prev, item]);
+      window.setTimeout(() => {
+        setFloatingRewards((prev) => prev.filter((r) => r.id !== item.id));
+      }, 1950);
+    },
+    []
+  );
+
+  const handleOpenSettings = (tab: SettingsTab = 'meds') => {
+    playSoftClick(state.soundEnabled);
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+
+  const handleGrantXp = useCallback(
+    (xpGain: number, hpGain: number, rewardLabel: string, subLabel: string) => {
+      const prevLevel = calculateLevelProgress(state.xp, state.xpRules).level;
+      const nextXp = state.xp + xpGain;
+      const nextLevel = calculateLevelProgress(nextXp, state.xpRules).level;
+
+      spawnFloatingReward(rewardLabel, subLabel, 'heal', 50);
+      spawnConfetti(24);
+      spawnHearts(50, 38, 5);
+      spawnShepardLoveStream();
+      triggerMood('celebrate', 1700);
+      triggerKittenHop('all', 950);
+      triggerShepardLove(2800);
+
+      if (nextLevel > prevLevel) {
+        const newlyUnlocked =
+          ACCESSORIES.find(
+            (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
+          ) ?? null;
+
+        window.setTimeout(() => {
+          playLevelUpFanfare(state.soundEnabled);
+          spawnConfetti(32);
+          setLevelUpData({
+            level: nextLevel,
+            accessory: newlyUnlocked,
+          });
+        }, 560);
+      }
+
+      return {
+        prevLevel,
+        nextLevel,
+        nextXp,
+        nextHp: Math.min(state.maxHp, state.hp + hpGain),
+      };
+    },
+    [
+      state.xp,
+      state.xpRules,
+      state.hp,
+      state.maxHp,
+      state.soundEnabled,
+      spawnFloatingReward,
+      spawnConfetti,
+      spawnHearts,
+      spawnShepardLoveStream,
+      triggerMood,
+      triggerKittenHop,
+      triggerShepardLove,
+    ]
+  );
+
+  const handleTakeMedication = (medId: string) => {
+    const target = state.medications.find((m) => m.id === medId);
+    if (!target || target.takenToday) return;
+
+    const rules = state.xpRules;
+    const nowTime = getCurrentTimeHHMM();
+    const onTime = isWithinPunctualityWindow(target.time, rules.punctualityWindowMin);
+    const punctualityBonus = onTime ? rules.punctualityBonusXp : 0;
+
+    const updatedMeds = state.medications.map((m) =>
+      m.id === medId ? { ...m, takenToday: true, takenAt: nowTime } : m
+    );
+    const completedAllNow = updatedMeds.every((m) => m.takenToday);
+    const giveDailyBonus = completedAllNow && !state.dailyBonusClaimed;
+    const dailyBonus = giveDailyBonus ? rules.dailyBonusXp : 0;
+
+    const totalXpGain = rules.xpPerMed + punctualityBonus + dailyBonus;
+    const totalHpGain = rules.hpPerMed + (giveDailyBonus ? HP_DAILY_BONUS : 0);
+
+    playPotionChime(state.soundEnabled);
+    window.setTimeout(() => playShepardCheer(state.soundEnabled), 160);
+    if (giveDailyBonus) {
+      window.setTimeout(() => playDayCompleteFanfare(state.soundEnabled), 420);
+    }
+
+    const tags: string[] = [`+${totalXpGain} XP`];
+    if (punctualityBonus > 0) tags.push('No horário!');
+    if (giveDailyBonus) tags.push('Dia 100%!');
+
+    const { nextLevel, prevLevel, nextXp, nextHp } = handleGrantXp(
+      totalXpGain,
+      totalHpGain,
+      `+${rules.hpPerMed} HP`,
+      tags.join(' · ')
+    );
+
+    const today = getTodayKey();
+    const nextStreak =
+      giveDailyBonus && state.lastCompletedDate !== today
+        ? state.streak + 1
+        : state.streak;
+
+    const newlyUnlockedIds =
+      nextLevel > prevLevel
+        ? ACCESSORIES.filter(
+            (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
+          ).map((a) => a.id)
+        : [];
+
+    setState((prev) => ({
+      ...prev,
+      xp: nextXp,
+      hp: nextHp,
+      streak: nextStreak,
+      lastCompletedDate: completedAllNow ? today : prev.lastCompletedDate,
+      dailyBonusClaimed: prev.dailyBonusClaimed || giveDailyBonus,
+      totalMedsTakenAllTime: prev.totalMedsTakenAllTime + 1,
+      medications: updatedMeds,
+      activeAccessories: Array.from(
+        new Set([...prev.activeAccessories, ...newlyUnlockedIds])
+      ),
+    }));
+
+    setTempStatus(
+      completedAllNow
+        ? `Que orgulho, ${state.playerName}! Shepard, Naely e Naya estão em festa!`
+        : `Yay! ${target.name} tomada — Shepard mandou corações para a ${state.petName}!`,
+      4400
+    );
+  };
+
+  const handleUndoMedication = (medId: string) => {
+    const target = state.medications.find((m) => m.id === medId);
+    if (!target || !target.takenToday) return;
+
+    playUndo(state.soundEnabled);
+    const today = getTodayKey();
+    setState((prev) => {
+      const updated = prev.medications.map((m) =>
+        m.id === medId ? { ...m, takenToday: false, takenAt: undefined } : m
+      );
+      const wasAllDone = prev.dailyBonusClaimed && prev.medications.every((m) => m.takenToday);
+      const xpRefund = prev.xpRules.xpPerMed + (wasAllDone ? prev.xpRules.dailyBonusXp : 0);
+      const hpRefund = prev.xpRules.hpPerMed + (wasAllDone ? HP_DAILY_BONUS : 0);
+      return {
+        ...prev,
+        xp: Math.max(0, prev.xp - xpRefund),
+        hp: Math.max(40, prev.hp - hpRefund),
+        dailyBonusClaimed: wasAllDone ? false : prev.dailyBonusClaimed,
+        streak:
+          wasAllDone && prev.lastCompletedDate === today
+            ? Math.max(0, prev.streak - 1)
+            : prev.streak,
+        lastCompletedDate:
+          wasAllDone && prev.lastCompletedDate === today ? null : prev.lastCompletedDate,
+        totalMedsTakenAllTime: Math.max(0, prev.totalMedsTakenAllTime - 1),
+        medications: updated,
+      };
+    });
+    setTempStatus(`Marcação de ${target.name} desfeita.`);
+  };
+
+  // Petting interactions (zero XP — purely affection & charm)
+  const handlePetPotato = () => {
+    playPetPop(state.soundEnabled);
+    triggerMood('petted', 620);
+    spawnHearts(50, 38, 3);
+    setState((prev) => ({ ...prev, totalPetsGiven: prev.totalPetsGiven + 1 }));
+    setTempStatus(`${state.petName} adorou o carinho! Pop fofinho!`);
+  };
+
+  const handlePetKitten = (variant: KittenVariant, name: string) => {
+    const pitchMap: Record<KittenVariant, number> = {
+      shepard: 0.88,
+      naely: 1.24,
+      naya: 1.06,
+    };
+    playMeow(state.soundEnabled, pitchMap[variant]);
+    triggerKittenHop(variant, 720);
+
+    if (variant === 'shepard') {
+      triggerShepardLove(2200);
+      spawnShepardLoveStream();
+      setTempStatus(`Shepard ronronou todo apaixonado e mandou corações para a ${state.petName}!`);
+    } else if (variant === 'naely') {
+      spawnHearts(70, 66, 3);
+      setTempStatus('Naely fez um miau doce e cheio de alegria!');
+    } else {
+      spawnHearts(87, 56, 3);
+      setTempStatus('Naya piscou devagar e ronronou tranquilo!');
+    }
+
+    setState((prev) => ({ ...prev, totalPetsGiven: prev.totalPetsGiven + 1 }));
+  };
+
+  const handleQuickPetAll = () => {
+    playPetPop(state.soundEnabled);
+    window.setTimeout(() => playMeow(state.soundEnabled, 0.94), 100);
+    window.setTimeout(() => playShepardCheer(state.soundEnabled), 220);
+    triggerMood('petted', 880);
+    triggerKittenHop('all', 780);
+    triggerShepardLove(2200);
+    spawnHearts(50, 40, 4);
+    spawnShepardLoveStream();
+    spawnHearts(74, 62, 2);
+    setState((prev) => ({ ...prev, totalPetsGiven: prev.totalPetsGiven + 1 }));
+    setTempStatus('Carinho em grupo! Todos os gatinhos e a Potato estão radiantes!');
+  };
+
+  // Wardrobe accessory toggle
+  const handleToggleAccessory = (id: AccessoryId) => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => {
+      const exists = prev.activeAccessories.includes(id);
+      return {
+        ...prev,
+        activeAccessories: exists
+          ? prev.activeAccessories.filter((item) => item !== id)
+          : [...prev.activeAccessories, id],
+      };
+    });
+  };
+
+  const handleEquipAllUnlocked = () => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => ({
+      ...prev,
+      activeAccessories: getUnlockedAccessories(
+        calculateLevelProgress(prev.xp, prev.xpRules).level
+      ),
+    }));
+  };
+
+  // Settings & Editor handlers
+  const handleSaveProfile = (playerName: string, petName: string) => {
+    setState((prev) => ({ ...prev, playerName, petName }));
+  };
+
+  const handleSaveXpRules = (xpRules: XpRules) => {
+    setState((prev) => ({ ...prev, xpRules }));
+  };
+
+  const handleToggleSound = () => {
+    setState((prev) => {
+      const next = !prev.soundEnabled;
+      if (next) playSoftClick(true);
+      return { ...prev, soundEnabled: next };
+    });
+  };
+
+  const handleAddMedication = (med: Omit<Medication, 'id' | 'takenToday' | 'takenAt'>) => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => ({
+      ...prev,
+      medications: [
+        ...prev.medications,
+        {
+          ...med,
+          id: `med-${Date.now()}`,
+          takenToday: false,
+        },
+      ],
+    }));
+  };
+
+  const handleUpdateMedication = (medId: string, patch: Partial<Medication>) => {
+    setState((prev) => ({
+      ...prev,
+      medications: prev.medications.map((m) => (m.id === medId ? { ...m, ...patch } : m)),
+    }));
+  };
+
+  const handleMoveMedication = (medId: string, direction: 'up' | 'down') => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => {
+      const idx = prev.medications.findIndex((m) => m.id === medId);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.medications.length) return prev;
+      const copy = [...prev.medications];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, moved);
+      return { ...prev, medications: copy };
+    });
+  };
+
+  const handleDeleteMedication = (medId: string) => {
+    playUndo(state.soundEnabled);
+    setState((prev) => ({
+      ...prev,
+      medications: prev.medications.filter((m) => m.id !== medId),
+    }));
+  };
+
+  const handleSimulateNewDay = () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowKey = getTodayKey(tomorrow);
+    setState((prev) => applyDailyReset(prev, tomorrowKey));
+    playSoftClick(state.soundEnabled);
+    setSettingsOpen(false);
+    setTempStatus('Novo dia simulado! Poções zeradas, XP, nível e acessórios mantidos.', 4200);
+  };
+
+  const handleTestLevelUp = () => {
+    setSettingsOpen(false);
+    const prevLevel = calculateLevelProgress(state.xp, state.xpRules).level;
+    const bonusXp = Math.max(100, state.xpRules.xpPerLevelBase);
+    const nextXp = state.xp + bonusXp;
+    const nextLevel = calculateLevelProgress(nextXp, state.xpRules).level;
+
+    playPotionChime(state.soundEnabled);
+    window.setTimeout(() => playShepardCheer(state.soundEnabled), 160);
+    spawnFloatingReward(`+${state.xpRules.hpPerMed} HP`, `+${bonusXp} XP (teste)`, 'bonus', 50);
+    spawnConfetti(28);
+    spawnShepardLoveStream();
+    triggerMood('celebrate', 1700);
+    triggerKittenHop('all', 950);
+    triggerShepardLove(2800);
+
+    const newlyUnlockedIds =
+      nextLevel > prevLevel
+        ? ACCESSORIES.filter(
+            (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
+          ).map((a) => a.id)
+        : [];
+
+    const newlyUnlockedObj =
+      ACCESSORIES.find(
+        (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
+      ) ?? null;
+
+    setState((prev) => ({
+      ...prev,
+      xp: nextXp,
+      hp: prev.maxHp,
+      activeAccessories: Array.from(
+        new Set([...prev.activeAccessories, ...newlyUnlockedIds])
+      ),
+    }));
+
+    if (nextLevel > prevLevel) {
+      window.setTimeout(() => {
+        playLevelUpFanfare(state.soundEnabled);
+        setLevelUpData({ level: nextLevel, accessory: newlyUnlockedObj });
+      }, 520);
+    }
+  };
+
+  const handleRestoreDefaults = () => {
+    playUndo(state.soundEnabled);
+    setState((prev) => ({
+      ...prev,
+      medications: createDefaultMedications(),
+      dailyBonusClaimed: false,
+    }));
+    setSettingsOpen(false);
+    setTempStatus('Os 3 horários de exemplo (Manhã, Tarde e Noite) foram restaurados.');
+  };
+
+  const hpPercent = Math.min(100, Math.round((state.hp / state.maxHp) * 100));
+  const friendlyDate = formatFriendlyDate(getTodayKey());
+
+  return (
+    <div className="relative min-h-screen pb-14">
+      <AmbientBackdrop />
+
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-5">
+        {/* Clean Top Header Bar */}
+        <header className="flex items-center justify-between gap-4 pb-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF8BB6] to-[#FF5C96] text-white shadow-[0_4px_0_0_#D9467B]">
+              <Heart className="h-5 w-5 fill-white" />
+            </span>
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight text-[#4A2538] whitespace-nowrap">
+              Potato Care
+            </h1>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              className="jelly-btn jelly-btn-cream inline-flex h-[42px] w-[42px] items-center justify-center rounded-2xl text-[#4A2538]"
+              aria-label={state.soundEnabled ? 'Desligar sons' : 'Ligar sons'}
+              title={state.soundEnabled ? 'Sons ligados' : 'Sons desligados'}
+            >
+              {state.soundEnabled ? (
+                <Volume2 className="h-5 w-5 text-[#FF5C96]" />
+              ) : (
+                <VolumeX className="h-5 w-5 text-[#9B7A8B]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleOpenSettings('meds')}
+              className="jelly-btn jelly-btn-cream inline-flex h-[42px] items-center gap-1.5 rounded-2xl px-3.5 text-sm font-bold text-[#4A2538] whitespace-nowrap shrink-0"
+              aria-label="Abrir configurações"
+            >
+              <Settings className="h-4 w-4 text-[#9C6BE3]" />
+              <span className="hidden sm:inline">Configurar</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Compact RPG Stats Strip */}
+        <div className="kawaii-card mb-4 grid grid-cols-1 gap-3 rounded-[24px] p-3.5 sm:grid-cols-12 sm:items-center sm:gap-4 sm:px-5 sm:py-3.5">
+          {/* Level & XP Bar */}
+          <div className="sm:col-span-5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#4A2538]">
+                <Star className="h-4 w-4 fill-[#F5B324] text-[#D9900B]" />
+                <span className="tabular-nums">Nível {levelInfo.level}</span>
+              </span>
+              <span className="text-xs font-bold text-[#7A4E64] tabular-nums">
+                {levelInfo.currentLevelXp} / {levelInfo.nextLevelXp} XP
+              </span>
+            </div>
+            <div className="mt-1.5 h-3.5 w-full overflow-hidden rounded-full border border-[#FFD2E5] bg-[#FFF0F6]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#FF75A8] via-[#FF99BE] to-[#FFD15C] transition-all duration-500 ease-out"
+                style={{ width: `${levelInfo.percent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Health (HP) Bar */}
+          <div className="sm:col-span-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#1B7A56]">
+                <Heart className="h-4 w-4 fill-[#2EC28B] text-[#1B8C62]" />
+                Saúde da {state.petName}
+              </span>
+              <span className="text-xs font-bold text-[#1B7A56] tabular-nums">
+                HP {state.hp}/{state.maxHp}
+              </span>
+            </div>
+            <div className="mt-1.5 h-3.5 w-full overflow-hidden rounded-full border border-[#B9EBD6] bg-[#EDFAF4]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#4ADE80] to-[#2EC28B] transition-all duration-500 ease-out"
+                style={{ width: `${hpPercent}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Streak & Next Accessory */}
+          <div className="flex items-center justify-between gap-3 border-t border-[#FFE4F0] pt-2.5 sm:col-span-3 sm:flex-col sm:items-end sm:justify-center sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4">
+            <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#C05428] tabular-nums whitespace-nowrap">
+              <Flame className="h-4 w-4 fill-[#FF9A52] text-[#E86624]" />
+              {state.streak} {state.streak === 1 ? 'dia seguido' : 'dias seguidos'}
+            </span>
+            {nextAccessory ? (
+              <span className="inline-flex items-center gap-1 truncate text-[11px] font-bold text-[#7A4E64]">
+                <Sparkles className="h-3 w-3 shrink-0 text-[#F5B324]" />
+                Próx: {nextAccessory.name} (Nív. {nextAccessory.levelRequired})
+              </span>
+            ) : (
+              <span className="text-[11px] font-bold text-[#9C6BE3]">
+                Todos os acessórios liberados!
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Main Responsive 2-Column Living Stage & Medication List */}
+        <main className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          <div className="lg:col-span-7">
+            <TamagotchiStage
+              petName={state.petName}
+              mood={currentMood}
+              accessories={validActiveAccessories}
+              nextPendingMed={nextPendingMed}
+              allDoneToday={allDoneToday}
+              kittensAwake={allDoneToday || hoppingKitten !== null || moodOverride === 'celebrate'}
+              shepardLoving={shepardLoving}
+              hoppingKitten={hoppingKitten}
+              floatingRewards={floatingRewards}
+              floatingHearts={floatingHearts}
+              confetti={confetti}
+              onPetPotato={handlePetPotato}
+              onPetKitten={handlePetKitten}
+              onQuickPetAll={handleQuickPetAll}
+              onOpenWardrobe={() => setWardrobeOpen(true)}
+              statusMessage={statusMessage}
+              level={levelInfo.level}
+              hp={state.hp}
+              maxHp={state.maxHp}
+            />
+          </div>
+
+          <div className="lg:col-span-5">
+            <MedicationList
+              medications={state.medications}
+              xpRules={state.xpRules}
+              onTakeMedication={handleTakeMedication}
+              onUndoMedication={handleUndoMedication}
+              onOpenSettings={handleOpenSettings}
+              dateLabel={friendlyDate}
+            />
+          </div>
+        </main>
+
+        {/* Clean wrapped footer — never clips on narrow viewports */}
+        <footer className="mt-7 px-3 text-center text-xs font-semibold leading-relaxed text-[#7A4E64]">
+          Feito com carinho para a {state.playerName} · Reset diário automático mantendo nível,
+          XP, regras personalizadas e acessórios salvos neste navegador.
+        </footer>
+      </div>
+
+      {/* Modals */}
+      <WardrobeModal
+        open={wardrobeOpen}
+        onClose={() => setWardrobeOpen(false)}
+        level={levelInfo.level}
+        activeAccessories={validActiveAccessories}
+        onToggleAccessory={handleToggleAccessory}
+        onEquipAllUnlocked={handleEquipAllUnlocked}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        initialTab={settingsTab}
+        onClose={() => setSettingsOpen(false)}
+        playerName={state.playerName}
+        petName={state.petName}
+        soundEnabled={state.soundEnabled}
+        medications={state.medications}
+        xpRules={state.xpRules}
+        onSaveProfile={handleSaveProfile}
+        onSaveXpRules={handleSaveXpRules}
+        onToggleSound={handleToggleSound}
+        onAddMedication={handleAddMedication}
+        onUpdateMedication={handleUpdateMedication}
+        onMoveMedication={handleMoveMedication}
+        onDeleteMedication={handleDeleteMedication}
+        onSimulateNewDay={handleSimulateNewDay}
+        onTestLevelUp={handleTestLevelUp}
+        onRestoreDefaults={handleRestoreDefaults}
+      />
+
+      <LevelUpModal
+        level={levelUpData?.level ?? null}
+        unlockedAccessory={levelUpData?.accessory ?? null}
+        activeAccessories={validActiveAccessories}
+        onClose={() => setLevelUpData(null)}
+      />
+    </div>
+  );
+}

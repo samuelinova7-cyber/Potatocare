@@ -1,0 +1,96 @@
+export type PeriodKey = 'manha' | 'tarde' | 'noite';
+
+export type PotionColor = 'pink' | 'lilac' | 'mint' | 'peach' | 'sky';
+
+export type AccessoryId = 'sprout' | 'bow' | 'crown' | 'scarf' | 'wings' | 'halo';
+
+export interface AccessoryDef {
+  id: AccessoryId;
+  levelRequired: number;
+  name: string;
+  description: string;
+}
+
+export interface Medication {
+  id: string;
+  name: string;
+  time: string; // HH:MM
+  period: PeriodKey;
+  dosage: string;
+  color: PotionColor;
+  takenToday: boolean;
+  takenAt?: string; // HH:MM when taken
+}
+
+export interface DayHistoryEntry {
+  date: string; // YYYY-MM-DD
+  takenCount: number;
+  totalCount: number;
+  completedAll: boolean;
+}
+
+export interface XpRules {
+  xpPerMed: number;
+  punctualityBonusXp: number;
+  punctualityWindowMin: number;
+  dailyBonusXp: number;
+  hpPerMed: number;
+  xpPerLevelBase: number;
+  xpPerLevelStep: number;
+}
+
+export interface GameState {
+  playerName: string;
+  petName: string;
+  xp: number;
+  hp: number;
+  maxHp: number;
+  streak: number;
+  lastDate: string; // YYYY-MM-DD
+  lastCompletedDate: string | null; // YYYY-MM-DD
+  dailyBonusClaimed: boolean;
+  medications: Medication[];
+  xpRules: XpRules;
+  history: DayHistoryEntry[];
+  soundEnabled: boolean;
+  totalMedsTakenAllTime: number;
+  totalPetsGiven: number;
+  activeAccessories: AccessoryId[];
+}
+
+export interface LevelProgress {
+  level: number;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  percent: number;
+}
+
+export interface FloatingReward {
+  id: string;
+  text: string;
+  subText?: string;
+  kind: 'heal' | 'bonus' | 'levelup';
+  xPercent: number;
+}
+
+export interface FloatingHeart {
+  id: string;
+  xPercent: number;
+  yPercent: number;
+  driftPx: number;
+  driftY?: number;
+  color: string;
+  size: number;
+}
+
+export interface ConfettiPiece {
+  id: string;
+  xPercent: number;
+  yPercent: number;
+  tx: number;
+  ty: number;
+  rot: number;
+  color: string;
+  shape: 'star' | 'heart' | 'circle';
+  size: number;
+}

@@ -1,0 +1,472 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
+
+  --color-blush-50: #fff7fa;
+  --color-blush-100: #fff0f6;
+  --color-blush-200: #ffe3ee;
+  --color-blush-300: #ffc4dc;
+  --color-berry-ink: #4a2538;
+  --color-berry-muted: #7a4e64;
+  --color-jelly-pink: #ff699d;
+  --color-jelly-pink-deep: #d9467b;
+  --color-jelly-lilac: #a77be8;
+  --color-jelly-lilac-deep: #7f51c4;
+  --color-jelly-mint: #2ec28b;
+  --color-jelly-mint-deep: #1d9669;
+  --color-jelly-gold: #f5b324;
+  --color-jelly-gold-deep: #c7860a;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-berry-ink);
+    background-color: #ffeef5;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(165deg, #fff5f9 0%, #ffe6f0 48%, #f8e8ff 100%);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Milky rounded cards matching kawaii plush aesthetic */
+.kawaii-card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid rgba(255, 196, 220, 0.72);
+  box-shadow:
+    0 10px 28px -12px rgba(173, 78, 120, 0.2),
+    0 4px 0 0 rgba(255, 214, 231, 0.9);
+}
+
+/* Tactile 3D Jelly Buttons */
+.jelly-btn {
+  font-family: var(--font-display);
+  transition:
+    transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 140ms ease;
+  position: relative;
+}
+
+.jelly-btn:focus-visible {
+  outline: 3px solid #a77be8;
+  outline-offset: 2px;
+}
+
+.jelly-btn-pink {
+  background: linear-gradient(180deg, #ff85b1 0%, #ff5c96 100%);
+  color: #ffffff;
+  border: 2px solid #d9467b;
+  box-shadow:
+    0 5px 0 0 #d9467b,
+    0 10px 18px -6px rgba(217, 70, 123, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+.jelly-btn-pink:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 0 #d9467b,
+    0 12px 22px -6px rgba(217, 70, 123, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.jelly-btn-pink:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 0 #d9467b,
+    0 3px 6px -2px rgba(217, 70, 123, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.jelly-btn-lilac {
+  background: linear-gradient(180deg, #c19df5 0%, #9c6be3 100%);
+  color: #ffffff;
+  border: 2px solid #7546ba;
+  box-shadow:
+    0 5px 0 0 #7546ba,
+    0 10px 18px -6px rgba(117, 70, 186, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.4);
+}
+.jelly-btn-lilac:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 0 #7546ba,
+    0 12px 20px -6px rgba(117, 70, 186, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.48);
+}
+.jelly-btn-lilac:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 0 #7546ba,
+    0 3px 6px -2px rgba(117, 70, 186, 0.3),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
+}
+
+.jelly-btn-cream {
+  background: linear-gradient(180deg, #ffffff 0%, #fff1f6 100%);
+  color: #4a2538;
+  border: 2px solid #f4bfd6;
+  box-shadow:
+    0 4px 0 0 #ebb0cb,
+    0 6px 14px -6px rgba(173, 78, 120, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+.jelly-btn-cream:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #ffe6f0 100%);
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 0 #ebb0cb,
+    0 8px 16px -6px rgba(173, 78, 120, 0.26),
+    inset 0 2px 0 rgba(255, 255, 255, 0.95);
+}
+.jelly-btn-cream:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 0 #ebb0cb,
+    inset 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+
+.jelly-btn-mint {
+  background: linear-gradient(180deg, #52dcab 0%, #2ab581 100%);
+  color: #ffffff;
+  border: 2px solid #1b8c62;
+  box-shadow:
+    0 5px 0 0 #1b8c62,
+    0 10px 18px -6px rgba(27, 140, 98, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+}
+.jelly-btn-mint:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+.jelly-btn-mint:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 0 #1b8c62;
+}
+
+.jelly-btn-gold {
+  background: linear-gradient(180deg, #ffd15c 0%, #f5ab1f 100%);
+  color: #4a2c00;
+  border: 2px solid #c78306;
+  box-shadow:
+    0 5px 0 0 #c78306,
+    0 10px 18px -6px rgba(199, 131, 6, 0.38),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+}
+.jelly-btn-gold:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 0 #c78306;
+}
+
+/* Soft floating background clouds & sparkles (compositor-only) */
+@keyframes float-up-ambient {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-110vh) translateX(20px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+.ambient-floater {
+  animation: float-up-ambient var(--dur, 18s) linear var(--delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* Character animations */
+@keyframes potato-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.025, 0.98);
+  }
+}
+
+@keyframes potato-sleepy {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg) scale(1.02, 0.97);
+  }
+  50% {
+    transform: translateY(2px) rotate(1.5deg) scale(1.04, 0.95);
+  }
+}
+
+@keyframes potato-happy-jump {
+  0% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  28% {
+    transform: translateY(-34px) scale(0.92, 1.1) rotate(-4deg);
+  }
+  52% {
+    transform: translateY(-20px) scale(1.04, 0.97) rotate(4deg);
+  }
+  75% {
+    transform: translateY(-6px) scale(0.98, 1.02) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes potato-pet-squish {
+  0% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.12, 0.86) rotate(-3deg);
+  }
+  65% {
+    transform: scale(0.95, 1.07) rotate(3deg);
+  }
+  100% {
+    transform: scale(1, 1) rotate(0deg);
+  }
+}
+
+@keyframes kitten-sleep {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.035, 0.96);
+  }
+}
+
+@keyframes kitten-hop {
+  0% {
+    transform: translateY(0) scale(1.08, 0.88);
+  }
+  35% {
+    transform: translateY(-22px) scale(0.94, 1.08) rotate(-5deg);
+  }
+  65% {
+    transform: translateY(-8px) scale(1.03, 0.97) rotate(5deg);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes bubble-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes wing-flutter {
+  0%,
+  100% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  50% {
+    transform: rotate(-6deg) scaleY(1.06);
+  }
+}
+
+@keyframes wing-flutter-right {
+  0%,
+  100% {
+    transform: rotate(0deg) scaleY(1);
+  }
+  50% {
+    transform: rotate(6deg) scaleY(1.06);
+  }
+}
+
+@keyframes zzz-float {
+  0% {
+    transform: translate(0, 0) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(12px, -26px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes float-reward-pop {
+  0% {
+    transform: translate(-50%, 10px) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -18px) scale(1.12);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-50%, -62px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -98px) scale(0.92);
+    opacity: 0;
+  }
+}
+
+@keyframes float-heart-pet {
+  0% {
+    transform: translate(-50%, 0) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -16px) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(
+        calc(-50% + var(--drift, 0px)),
+        var(--drift-y, -68px)
+      )
+      scale(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes confetti-star-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(
+        calc(-50% + var(--tx, 0px)),
+        calc(-50% + var(--ty, -80px))
+      )
+      scale(1.05) rotate(var(--rot, 180deg));
+    opacity: 0;
+  }
+}
+
+@keyframes twinkle-soft {
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+}
+
+@keyframes modal-pop-in {
+  0% {
+    transform: scale(0.9) translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.anim-potato-breathe {
+  animation: potato-breathe 3.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.anim-potato-sleepy {
+  animation: potato-sleepy 3.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.anim-potato-jump {
+  animation: potato-happy-jump 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center bottom;
+}
+.anim-potato-pet {
+  animation: potato-pet-squish 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center bottom;
+}
+.anim-kitten-sleep {
+  animation: kitten-sleep 3.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+.anim-kitten-hop {
+  animation: kitten-hop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center bottom;
+}
+.anim-bubble-bob {
+  animation: bubble-bob 2.4s ease-in-out infinite;
+}
+.anim-wing-left {
+  animation: wing-flutter 1.6s ease-in-out infinite;
+  transform-origin: right center;
+}
+.anim-wing-right {
+  animation: wing-flutter-right 1.6s ease-in-out infinite;
+  transform-origin: left center;
+}
+.anim-zzz-1 {
+  animation: zzz-float 2.8s ease-in-out infinite;
+}
+.anim-zzz-2 {
+  animation: zzz-float 2.8s ease-in-out 1.4s infinite;
+}
+.anim-reward-pop {
+  animation: float-reward-pop 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.anim-heart-pet {
+  animation: float-heart-pet 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.anim-confetti-burst {
+  animation: confetti-star-burst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.anim-twinkle {
+  animation: twinkle-soft 2.2s ease-in-out infinite;
+}
+.anim-modal-in {
+  animation: modal-pop-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-floater,
+  .anim-potato-breathe,
+  .anim-potato-sleepy,
+  .anim-kitten-sleep,
+  .anim-bubble-bob,
+  .anim-wing-left,
+  .anim-wing-right,
+  .anim-zzz-1,
+  .anim-zzz-2,
+  .anim-twinkle {
+    animation: none !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

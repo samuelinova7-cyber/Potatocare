@@ -1,0 +1,6 @@
+{
+  "name": "Batatinha Care",
+  "description": "Mini cenário kawaii estilo Tamagotchi com a Batatinha e seus gatinhos para acompanhar os remédios diários da Nicole com XP, HP, sons mágicos e evolução de acessórios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -22,6 +22,8 @@ export const DEFAULT_XP_RULES: XpRules = {
   xpPerLevelStep: 50,
   kissHpBonus: 5,
   maxKissesPerDay: 3,
+  waterIdealMl: 5000,
+  waterPerfectMl: 6000,
 };
 
 export const HP_DAILY_BONUS = 25;
@@ -229,8 +231,14 @@ export function createInitialState(): GameState {
     history: [],
     soundEnabled: true,
     musicEnabled: false,
+    musicMode: 'cozy',
     remindersEnabled: false,
     kissesUsedToday: 0,
+    waterMlToday: 0,
+    waterLogsToday: [],
+    secretStageCompleted: false,
+    secretStageSeen: false,
+    hydrationUnlocked: false,
     totalMedsTakenAllTime: 0,
     totalPetsGiven: 0,
     activeAccessories: ['sprout'],
@@ -276,6 +284,8 @@ export function applyDailyReset(state: GameState, targetDate = getTodayKey()): G
     lastDate: targetDate,
     dailyBonusClaimed: false,
     kissesUsedToday: 0,
+    waterMlToday: 0,
+    waterLogsToday: [],
     hp: BASE_DAILY_HP,
     streak: streakKept,
     history: updatedHistory,
@@ -310,6 +320,14 @@ export function loadState(): GameState {
           ? parsed.medications
           : base.medications,
       history: Array.isArray(parsed.history) ? parsed.history : [],
+      waterMlToday:
+        typeof parsed.waterMlToday === 'number' && !Number.isNaN(parsed.waterMlToday)
+          ? Math.max(0, parsed.waterMlToday)
+          : 0,
+      waterLogsToday: Array.isArray(parsed.waterLogsToday)
+        ? parsed.waterLogsToday.filter((v): v is number => typeof v === 'number' && v > 0)
+        : [],
+      musicMode: parsed.musicMode === 'lullaby' ? 'lullaby' : 'cozy',
       activeAccessories: Array.isArray(parsed.activeAccessories)
         ? parsed.activeAccessories
         : getUnlockedAccessories(calculateLevelProgress(parsed.xp ?? 0, xpRules).level),
@@ -345,4 +363,24 @@ export function formatFriendlyDate(dateKey: string): string {
     day: 'numeric',
     month: 'long',
   });
+}
+
+export function getHydrationStage(
+  waterMl: number,
+  idealMl: number
+): 'dry' | 'fresh' | 'glowing' | 'radiant' {
+  const goal = Math.max(500, idealMl);
+  const ratio = waterMl / goal;
+  if (ratio >= 1) return 'radiant';
+  if (ratio >= 0.6) return 'glowing';
+  if (ratio >= 0.25) return 'fresh';
+  return 'dry';
+}
+
+export function formatLiters(ml: number): string {
+  if (ml >= 1000) {
+    const liters = ml / 1000;
+    return Number.isInteger(liters) ? `${liters} L` : `${liters.toFixed(2).replace('.', ',').replace(/0$/, '')} L`;
+  }
+  return `${ml} ml`;
 }

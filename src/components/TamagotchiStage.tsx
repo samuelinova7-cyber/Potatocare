@@ -5,6 +5,7 @@ import type {
   ConfettiPiece,
   FloatingHeart,
   FloatingReward,
+  HydrationStage,
   Medication,
 } from '../types';
 import { PotatoCharacter, type PotatoMood } from './PotatoCharacter';
@@ -20,6 +21,7 @@ interface TamagotchiStageProps {
   petName: string;
   mood: PotatoMood;
   accessories: AccessoryId[];
+  hydrationStage?: HydrationStage;
   nextPendingMed: Medication | null;
   allDoneToday: boolean;
   kittensAwake: boolean;
@@ -47,6 +49,7 @@ export function TamagotchiStage({
   petName,
   mood,
   accessories,
+  hydrationStage,
   nextPendingMed,
   allDoneToday,
   kittensAwake,
@@ -324,6 +327,7 @@ export function TamagotchiStage({
           <PotatoCharacter
             mood={mood}
             accessories={accessories}
+            hydrationStage={hydrationStage}
             onClick={onPetPotato}
             size={168}
             className="h-[132px] w-[132px] sm:h-[172px] sm:w-[172px]"

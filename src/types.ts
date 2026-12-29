@@ -4,6 +4,10 @@ export type PotionColor = 'pink' | 'lilac' | 'mint' | 'peach' | 'sky';
 
 export type AccessoryId = 'sprout' | 'bow' | 'crown' | 'scarf' | 'wings' | 'halo';
 
+export type MusicMode = 'cozy' | 'lullaby';
+
+export type HydrationStage = 'dry' | 'fresh' | 'glowing' | 'radiant';
+
 export interface AccessoryDef {
   id: AccessoryId;
   levelRequired: number;
@@ -39,6 +43,8 @@ export interface XpRules {
   xpPerLevelStep: number;
   kissHpBonus: number;
   maxKissesPerDay: number;
+  waterIdealMl: number;
+  waterPerfectMl: number;
 }
 
 export interface GameState {
@@ -56,8 +62,14 @@ export interface GameState {
   history: DayHistoryEntry[];
   soundEnabled: boolean;
   musicEnabled: boolean;
+  musicMode: MusicMode;
   remindersEnabled: boolean;
   kissesUsedToday: number;
+  waterMlToday: number;
+  waterLogsToday: number[];
+  secretStageCompleted: boolean;
+  secretStageSeen: boolean;
+  hydrationUnlocked: boolean;
   totalMedsTakenAllTime: number;
   totalPetsGiven: number;
   activeAccessories: AccessoryId[];

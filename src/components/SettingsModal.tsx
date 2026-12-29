@@ -46,6 +46,7 @@ interface SettingsModalProps {
   onDeleteMedication: (medId: string) => void;
   onSimulateNewDay: () => void;
   onTestLevelUp: () => void;
+  onOpenSecretStage: () => void;
   onRestoreDefaults: () => void;
 }
 
@@ -74,6 +75,7 @@ export function SettingsModal({
   onDeleteMedication,
   onSimulateNewDay,
   onTestLevelUp,
+  onOpenSecretStage,
   onRestoreDefaults,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
@@ -530,6 +532,47 @@ export function SettingsModal({
                   </button>
                 </div>
               </div>
+
+              <div className="rounded-2xl border border-[#BAE6FD] bg-white p-4">
+                <h3 className="font-display text-sm font-bold text-[#0C4A6E]">
+                  Metas de Hidratação (ml por dia)
+                </h3>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#7A4E64]">
+                  Defina sua meta diária de água para fazer a Potato brilhar e evoluir na aba de Hidratação.
+                </p>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="block text-xs font-bold text-[#0369A1]">
+                    Meta Ideal (ml)
+                    <input
+                      type="number"
+                      min={500}
+                      max={10000}
+                      step={250}
+                      value={xpRules.waterIdealMl}
+                      onChange={(e) => updateRule('waterIdealMl', e.target.value, 500)}
+                      className="mt-1 w-full rounded-xl border-2 border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2 text-sm font-bold text-[#0C4A6E] tabular-nums outline-none focus:border-[#0EA5E9]"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-bold text-[#0F766E]">
+                    Meta Perfeita (ml)
+                    <input
+                      type="number"
+                      min={500}
+                      max={12000}
+                      step={250}
+                      value={xpRules.waterPerfectMl}
+                      onChange={(e) => updateRule('waterPerfectMl', e.target.value, 500)}
+                      className="mt-1 w-full rounded-xl border-2 border-[#99F6E4] bg-[#F0FDFA] px-3 py-2 text-sm font-bold text-[#0F766E] tabular-nums outline-none focus:border-[#14B8A6]"
+                    />
+                  </label>
+                </div>
+
+                <p className="mt-2.5 text-[11px] font-semibold text-[#64748B]">
+                  Aviso discreto: ajuste essas metas conforme orientação médica e suas necessidades diárias.
+                </p>
+              </div>
             </div>
           )}
 
@@ -654,6 +697,14 @@ export function SettingsModal({
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Ganhar +100 XP (teste)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenSecretStage}
+                    className="jelly-btn jelly-btn-lilac inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Testar Fase Secreta
                   </button>
                   <button
                     type="button"

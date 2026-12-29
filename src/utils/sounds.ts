@@ -214,3 +214,43 @@ export function playKissSound(enabled = true) {
   playTone(ctx, 1396.91, 0.11, 0.24, { type: 'sine', gain: 0.08 }); // F6
   playTone(ctx, 1760.0, 0.17, 0.32, { type: 'sine', gain: 0.07 }); // A6
 }
+
+/** Magical discovery chime when unlocking the Secret Stage (Level 1 -> Level 2) */
+export function playSecretUnlockSound(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const seq = [523.25, 622.25, 783.99, 932.33, 1046.5, 1318.51, 1567.98];
+  seq.forEach((freq, i) => {
+    playTone(ctx, freq, i * 0.07, 0.42, { type: 'triangle', gain: 0.1 });
+    playTone(ctx, freq * 1.5, i * 0.07 + 0.02, 0.24, { type: 'sine', gain: 0.045 });
+  });
+}
+
+/** Cute sparkling water droplet splash when logging hydration */
+export function playWaterSplash(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  playTone(ctx, 420, 0, 0.1, { type: 'sine', gain: 0.12, endFreq: 980, attack: 0.005 });
+  playTone(ctx, 560, 0.06, 0.12, { type: 'sine', gain: 0.1, endFreq: 1220, attack: 0.006 });
+  playTone(ctx, 1046.5, 0.12, 0.22, { type: 'triangle', gain: 0.05 });
+}
+
+/** Quick soft chime when catching a droplet in the secret mini-game */
+export function playGameCatch(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  playTone(ctx, 740, 0, 0.09, { type: 'sine', gain: 0.09, endFreq: 1120, attack: 0.005 });
+}
+
+/** Gentle soft boop when hitting a sleepy cloud in the secret mini-game */
+export function playGameBump(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  playTone(ctx, 290, 0, 0.16, { type: 'triangle', gain: 0.1, endFreq: 170, attack: 0.008 });
+}

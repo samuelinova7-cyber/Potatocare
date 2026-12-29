@@ -1,10 +1,11 @@
-import type { AccessoryId } from '../types';
+import type { AccessoryId, HydrationStage } from '../types';
 
 export type PotatoMood = 'sleepy' | 'happy' | 'radiant' | 'petted' | 'celebrate';
 
 interface PotatoCharacterProps {
   mood: PotatoMood;
   accessories: AccessoryId[];
+  hydrationStage?: HydrationStage;
   onClick?: () => void;
   size?: number;
   interactive?: boolean;
@@ -14,6 +15,7 @@ interface PotatoCharacterProps {
 export function PotatoCharacter({
   mood,
   accessories,
+  hydrationStage,
   onClick,
   size = 190,
   interactive = true,
@@ -66,7 +68,41 @@ export function PotatoCharacter({
           <stop offset="50%" stopColor="#E4D4FF" />
           <stop offset="100%" stopColor="#B490F0" />
         </linearGradient>
+        <radialGradient id="hydrationAuraGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.58" />
+          <stop offset="58%" stopColor="#2DD4BF" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#E0F2FE" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="waterDropGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#E0F2FE" />
+          <stop offset="50%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#0EA5E9" />
+        </linearGradient>
       </defs>
+
+      {/* Hydration sky-blue / turquoise aura behind Potato */}
+      {(hydrationStage === 'glowing' || hydrationStage === 'radiant') && (
+        <g className="anim-twinkle">
+          <circle
+            cx="110"
+            cy="122"
+            r={hydrationStage === 'radiant' ? 96 : 86}
+            fill="url(#hydrationAuraGrad)"
+          />
+          {hydrationStage === 'radiant' && (
+            <circle
+              cx="110"
+              cy="122"
+              r="84"
+              fill="none"
+              stroke="#5EEAD4"
+              strokeWidth="2.4"
+              strokeDasharray="6 8"
+              opacity="0.72"
+            />
+          )}
+        </g>
+      )}
 
       {/* Soft rug contact shadow */}
       <ellipse cx="110" cy="196" rx="58" ry="11" fill="#C486A2" opacity="0.24" />
@@ -289,24 +325,90 @@ export function PotatoCharacter({
         </g>
       )}
 
-      {/* Level 1: Cute Sprout */}
+      {/* Hydrated sparkling water droplets floating near Potato */}
+      {(hydrationStage === 'fresh' ||
+        hydrationStage === 'glowing' ||
+        hydrationStage === 'radiant') && (
+        <g className="anim-bubble-bob">
+          <path
+            d="M36 108C36 108 28 119 28 124.5C28 129 31.6 132.5 36 132.5C40.4 132.5 44 129 44 124.5C44 119 36 108 36 108Z"
+            fill="url(#waterDropGrad)"
+            stroke="#0284C7"
+            strokeWidth="2.2"
+          />
+          <circle cx="33.5" cy="123" r="2" fill="#FFFFFF" opacity="0.85" />
+          {(hydrationStage === 'glowing' || hydrationStage === 'radiant') && (
+            <>
+              <path
+                d="M184 102C184 102 177 111.5 177 116.5C177 120.4 180.1 123.5 184 123.5C187.9 123.5 191 120.4 191 116.5C191 111.5 184 102 184 102Z"
+                fill="url(#waterDropGrad)"
+                stroke="#0284C7"
+                strokeWidth="2"
+              />
+              <circle cx="182" cy="115" r="1.7" fill="#FFFFFF" opacity="0.85" />
+            </>
+          )}
+          {hydrationStage === 'radiant' && (
+            <>
+              <path
+                d="M52 62L54 67.5L59.5 69.5L54 71.5L52 77L50 71.5L44.5 69.5L50 67.5L52 62Z"
+                fill="#38BDF8"
+              />
+              <path
+                d="M168 60L169.8 64.8L174.5 66.5L169.8 68.2L168 73L166.2 68.2L161.5 66.5L166.2 64.8L168 60Z"
+                fill="#2DD4BF"
+              />
+            </>
+          )}
+        </g>
+      )}
+
+      {/* Level 1: Cute Sprout (grows lusher as Potato hydrates) */}
       {has('sprout') && !has('crown') && (
         <g transform={has('bow') ? 'translate(-22, -4) rotate(-14 110 58)' : ''}>
-          <path d="M110 58C110 47 110 41 112 36" stroke="#4D8B4E" strokeWidth="3.6" strokeLinecap="round" />
+          <path
+            d="M110 58C110 47 110 41 112 36"
+            stroke={
+              hydrationStage === 'radiant' || hydrationStage === 'glowing'
+                ? '#15803D'
+                : '#4D8B4E'
+            }
+            strokeWidth={hydrationStage === 'radiant' ? '4.2' : '3.6'}
+            strokeLinecap="round"
+          />
           <path
             d="M111 42C99 39 94 28 104 25C112 22 114 34 111 42Z"
-            fill="#7AE582"
+            fill={
+              hydrationStage === 'radiant'
+                ? '#4ADE80'
+                : hydrationStage === 'glowing'
+                  ? '#5EE88F'
+                  : hydrationStage === 'fresh'
+                    ? '#6CE581'
+                    : '#7AE582'
+            }
             stroke={stroke}
             strokeWidth="2.8"
             strokeLinejoin="round"
           />
           <path
             d="M112 40C121 31 132 33 128 42C125 49 116 45 112 40Z"
-            fill="#57CC70"
+            fill={
+              hydrationStage === 'radiant'
+                ? '#22C55E'
+                : hydrationStage === 'glowing'
+                  ? '#34D399'
+                  : '#57CC70'
+            }
             stroke={stroke}
             strokeWidth="2.8"
             strokeLinejoin="round"
           />
+          {(hydrationStage === 'fresh' ||
+            hydrationStage === 'glowing' ||
+            hydrationStage === 'radiant') && (
+            <circle cx="104" cy="30" r="2.2" fill="#E0F2FE" opacity="0.92" />
+          )}
         </g>
       )}
 

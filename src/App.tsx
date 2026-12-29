@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Heart, Settings, Sparkles, Star, Volume2, VolumeX } from 'lucide-react';
+import {
+  Droplets,
+  Flame,
+  Heart,
+  Home,
+  Settings,
+  Sparkles,
+  Star,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type {
   AccessoryDef,
   AccessoryId,
@@ -17,7 +27,9 @@ import {
   calculateLevelProgress,
   createDefaultMedications,
   formatFriendlyDate,
+  formatLiters,
   getCurrentTimeHHMM,
+  getHydrationStage,
   getTodayKey,
   getUnlockedAccessories,
   isWithinPunctualityWindow,
@@ -26,14 +38,18 @@ import {
 } from './utils/gameState';
 import {
   playDayCompleteFanfare,
+  playGameBump,
+  playGameCatch,
   playKissSound,
   playLevelUpFanfare,
   playMeow,
   playPetPop,
   playPotionChime,
+  playSecretUnlockSound,
   playShepardCheer,
   playSoftClick,
   playUndo,
+  playWaterSplash,
 } from './utils/sounds';
 import { musicEngine } from './utils/musicEngine';
 import {
@@ -52,6 +68,9 @@ import { WardrobeModal } from './components/WardrobeModal';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { LevelUpModal } from './components/LevelUpModal';
 import { MusicButton } from './components/MusicButton';
+import { SplashScreen } from './components/SplashScreen';
+import { SecretStageModal } from './components/SecretStageModal';
+import { HydrationTab } from './components/HydrationTab';
 import type { PotatoMood } from './components/PotatoCharacter';
 import type { KittenVariant } from './components/KittenCharacter';
 import potatoAppIcon from './assets/images/potato_care_app_icon_1798548411213.jpg';
@@ -75,6 +94,9 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('meds');
+  const [showSplash, setShowSplash] = useState(true);
+  const [activeTab, setActiveTab] = useState<'home' | 'hydration'>('home');
+  const [secretStageOpen, setSecretStageOpen] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState<NotificationStatus>(() =>
     getNotificationStatus()
   );
@@ -103,18 +125,18 @@ export default function App() {
 
   // Auto-resume saved music on first user gesture (respecting browser autoplay policy)
   useEffect(() => {
-    if (!state.musicEnabled || isMusicPlaying) return;
+    if (showSplash || !state.musicEnabled || isMusicPlaying) return;
     const resumeOnGesture = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('[data-music-btn]')) return;
-      musicEngine.start();
+      musicEngine.start(state.musicMode);
       setIsMusicPlaying(true);
     };
     window.addEventListener('pointerdown', resumeOnGesture, { once: true });
     return () => {
       window.removeEventListener('pointerdown', resumeOnGesture);
     };
-  }, [state.musicEnabled, isMusicPlaying]);
+  }, [showSplash, state.musicEnabled, state.musicMode, isMusicPlaying]);
 
   // Track online/offline status gently
   useEffect(() => {
@@ -171,9 +193,30 @@ export default function App() {
     };
   }, []);
 
-  const levelInfo = useMemo(
+  const rawLevelInfo = useMemo(
     () => calculateLevelProgress(state.xp, state.xpRules),
     [state.xp, state.xpRules]
+  );
+
+  // Hold visual progression at Level 1 until the Secret Stage (Level 1 -> Level 2) is completed
+  const awaitingSecretStage = rawLevelInfo.level >= 2 && !state.secretStageCompleted;
+
+  const levelInfo = useMemo(() => {
+    if (awaitingSecretStage) {
+      const target = Math.max(20, state.xpRules.xpPerLevelBase);
+      return {
+        level: 1,
+        currentLevelXp: target,
+        nextLevelXp: target,
+        percent: 100,
+      };
+    }
+    return rawLevelInfo;
+  }, [awaitingSecretStage, rawLevelInfo, state.xpRules.xpPerLevelBase]);
+
+  const hydrationStage = useMemo(
+    () => getHydrationStage(state.waterMlToday, state.xpRules.waterIdealMl),
+    [state.waterMlToday, state.xpRules.waterIdealMl]
   );
 
   const nextPendingMed = useMemo(
@@ -344,7 +387,17 @@ export default function App() {
       triggerKittenHop('all', 950);
       triggerShepardLove(2800);
 
-      if (nextLevel > prevLevel) {
+      const triggeredSecretStage =
+        prevLevel === 1 && nextLevel >= 2 && !state.secretStageCompleted;
+
+      if (triggeredSecretStage) {
+        window.setTimeout(() => {
+          musicEngine.duck(1400);
+          playSecretUnlockSound(state.soundEnabled);
+          spawnConfetti(30);
+          setSecretStageOpen(true);
+        }, 560);
+      } else if (nextLevel > prevLevel) {
         const newlyUnlocked =
           ACCESSORIES.find(
             (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
@@ -365,6 +418,7 @@ export default function App() {
         prevLevel,
         nextLevel,
         nextXp,
+        triggeredSecretStage,
         nextHp: Math.min(state.maxHp, state.hp + hpGain),
       };
     },
@@ -374,6 +428,7 @@ export default function App() {
       state.hp,
       state.maxHp,
       state.soundEnabled,
+      state.secretStageCompleted,
       spawnFloatingReward,
       spawnConfetti,
       spawnHearts,
@@ -415,7 +470,7 @@ export default function App() {
     if (punctualityBonus > 0) tags.push('No horário!');
     if (giveDailyBonus) tags.push('Dia 100%!');
 
-    const { nextLevel, prevLevel, nextXp, nextHp } = handleGrantXp(
+    const { nextLevel, prevLevel, nextXp, nextHp, triggeredSecretStage } = handleGrantXp(
       totalXpGain,
       totalHpGain,
       `+${rules.hpPerMed} HP`,
@@ -429,7 +484,7 @@ export default function App() {
         : state.streak;
 
     const newlyUnlockedIds =
-      nextLevel > prevLevel
+      nextLevel > prevLevel && !triggeredSecretStage
         ? ACCESSORIES.filter(
             (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
           ).map((a) => a.id)
@@ -606,12 +661,125 @@ export default function App() {
       setState((prev) => ({ ...prev, musicEnabled: false }));
       setTempStatus('Musiquinha pausada com fade-out suave.');
     } else {
-      musicEngine.start();
+      musicEngine.start(state.musicMode);
       setIsMusicPlaying(true);
       setState((prev) => ({ ...prev, musicEnabled: true }));
-      setTempStatus('Tocando musiquinha aconchegante de caixinha de música ♪');
+      setTempStatus(
+        state.musicMode === 'lullaby'
+          ? 'Tocando música lenta de dormir ♪'
+          : 'Tocando musiquinha aconchegante de caixinha de música ♪'
+      );
     }
   };
+
+  const handleToggleLullaby = () => {
+    if (isMusicPlaying && state.musicMode === 'lullaby') {
+      musicEngine.stop();
+      setIsMusicPlaying(false);
+      setState((prev) => ({ ...prev, musicEnabled: false }));
+      setTempStatus('Música de dormir pausada suavemente.');
+    } else {
+      musicEngine.start('lullaby');
+      setIsMusicPlaying(true);
+      setState((prev) => ({ ...prev, musicEnabled: true, musicMode: 'lullaby' }));
+      setTempStatus('Modo dormir ativo: melodia bem lentinha e suave para descansar.');
+    }
+  };
+
+  const handleAddWater = (ml: number) => {
+    musicEngine.duck(650);
+    playWaterSplash(state.soundEnabled);
+    const nextTotal = state.waterMlToday + ml;
+    const idealMl = Math.max(500, state.xpRules.waterIdealMl || 5000);
+    const perfectMl = Math.max(idealMl, state.xpRules.waterPerfectMl || 6000);
+
+    setState((prev) => ({
+      ...prev,
+      waterMlToday: prev.waterMlToday + ml,
+      waterLogsToday: [...prev.waterLogsToday, ml],
+    }));
+
+    if (nextTotal >= perfectMl && state.waterMlToday < perfectMl) {
+      spawnConfetti(28);
+      setTempStatus(`Incrível, ${state.playerName}! Meta Perfeita de ${formatLiters(perfectMl)} atingida!`, 4600);
+    } else if (nextTotal >= idealMl && state.waterMlToday < idealMl) {
+      spawnConfetti(22);
+      setTempStatus(`Uau! Meta Ideal de ${formatLiters(idealMl)} batida! A Potato está radiante!`, 4400);
+    } else {
+      setTempStatus(`+${formatLiters(ml)} de água registrados! Total hoje: ${formatLiters(nextTotal)}.`);
+    }
+  };
+
+  const handleUndoWater = () => {
+    if (state.waterLogsToday.length === 0) return;
+    playUndo(state.soundEnabled);
+    setState((prev) => {
+      if (prev.waterLogsToday.length === 0) return prev;
+      const last = prev.waterLogsToday[prev.waterLogsToday.length - 1];
+      return {
+        ...prev,
+        waterMlToday: Math.max(0, prev.waterMlToday - last),
+        waterLogsToday: prev.waterLogsToday.slice(0, -1),
+      };
+    });
+    setTempStatus('Último registro de água desfeito.');
+  };
+
+  const handleOpenSecretStage = () => {
+    setSettingsOpen(false);
+    musicEngine.duck(1200);
+    playSecretUnlockSound(state.soundEnabled);
+    setSecretStageOpen(true);
+  };
+
+  const handleSecretStageWin = () => {
+    const bowAccessory = ACCESSORIES.find((a) => a.id === 'bow') ?? null;
+    const minLevel2Xp = Math.max(20, state.xpRules.xpPerLevelBase);
+    const targetXp = Math.max(state.xp, minLevel2Xp);
+    const targetLevel = Math.max(2, calculateLevelProgress(targetXp, state.xpRules).level);
+
+    setSecretStageOpen(false);
+    setState((prev) => ({
+      ...prev,
+      xp: targetXp,
+      hp: prev.maxHp,
+      secretStageCompleted: true,
+      secretStageSeen: true,
+      hydrationUnlocked: true,
+      activeAccessories: Array.from(new Set([...prev.activeAccessories, 'bow'])),
+    }));
+
+    musicEngine.duck(1400);
+    playLevelUpFanfare(state.soundEnabled);
+    spawnConfetti(34);
+    triggerMood('celebrate', 2000);
+    triggerKittenHop('all', 1000);
+    triggerShepardLove(2800);
+    setLevelUpData({
+      level: targetLevel,
+      accessory: bowAccessory,
+    });
+    setTempStatus('Parabéns! Fase Secreta vencida, Nível 2 e aba de Hidratação desbloqueados!', 4800);
+  };
+
+  const handleSecretStageLose = () => {
+    setSecretStageOpen(false);
+    setState((prev) => ({
+      ...prev,
+      secretStageSeen: true,
+      hydrationUnlocked: true,
+    }));
+    setActiveTab('hydration');
+    playSoftClick(state.soundEnabled);
+    setTempStatus(
+      'Shepard: tudo bem, minha celebridade! Você não perdeu nenhum XP. Que tal beber uma aguinha aqui?',
+      5200
+    );
+  };
+
+  const handleFinishSplash = useCallback(() => {
+    setShowSplash(false);
+  }, []);
 
   // Wardrobe accessory toggle
   const handleToggleAccessory = (id: AccessoryId) => {
@@ -762,8 +930,11 @@ export default function App() {
     triggerKittenHop('all', 950);
     triggerShepardLove(2800);
 
+    const triggeredSecretStage =
+      prevLevel === 1 && nextLevel >= 2 && !state.secretStageCompleted;
+
     const newlyUnlockedIds =
-      nextLevel > prevLevel
+      nextLevel > prevLevel && !triggeredSecretStage
         ? ACCESSORIES.filter(
             (a) => a.levelRequired > prevLevel && a.levelRequired <= nextLevel
           ).map((a) => a.id)
@@ -783,7 +954,12 @@ export default function App() {
       ),
     }));
 
-    if (nextLevel > prevLevel) {
+    if (triggeredSecretStage) {
+      window.setTimeout(() => {
+        playSecretUnlockSound(state.soundEnabled);
+        setSecretStageOpen(true);
+      }, 520);
+    } else if (nextLevel > prevLevel) {
       window.setTimeout(() => {
         playLevelUpFanfare(state.soundEnabled);
         setLevelUpData({ level: nextLevel, accessory: newlyUnlockedObj });
@@ -922,54 +1098,144 @@ export default function App() {
           </div>
         </div>
 
-        {/* Main Responsive 2-Column Living Stage & Medication List */}
-        <main className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-7">
-            <TamagotchiStage
-              petName={state.petName}
-              mood={currentMood}
-              accessories={validActiveAccessories}
-              nextPendingMed={nextPendingMed}
-              allDoneToday={allDoneToday}
-              kittensAwake={allDoneToday || hoppingKitten !== null || moodOverride === 'celebrate'}
-              shepardLoving={shepardLoving}
-              shepardKissing={shepardKissing}
-              kissesRemaining={Math.max(
-                0,
-                (state.xpRules.maxKissesPerDay ?? 3) - state.kissesUsedToday
-              )}
-              maxKissesPerDay={Math.max(1, state.xpRules.maxKissesPerDay ?? 3)}
-              hoppingKitten={hoppingKitten}
-              floatingRewards={floatingRewards}
-              floatingHearts={floatingHearts}
-              confetti={confetti}
-              onPetPotato={handlePetPotato}
-              onPetKitten={handlePetKitten}
-              onQuickPetAll={handleQuickPetAll}
-              onShepardKiss={handleShepardKiss}
-              onOpenWardrobe={() => setWardrobeOpen(true)}
-              statusMessage={statusMessage}
-              level={levelInfo.level}
-              hp={state.hp}
-              maxHp={state.maxHp}
-              overhealGlow={overhealGlow}
-            />
-          </div>
+        {/* Main Segmented View Switcher */}
+        <nav
+          aria-label="Seções principais"
+          className="kawaii-card mb-4 flex gap-2 rounded-[22px] p-1.5"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              playSoftClick(state.soundEnabled);
+              setActiveTab('home');
+            }}
+            className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[16px] px-3 py-2 font-display text-sm font-bold transition-all whitespace-nowrap ${
+              activeTab === 'home'
+                ? 'bg-gradient-to-r from-[#FF75A8] to-[#FF99BE] text-white shadow-[0_3px_0_0_#E04F86]'
+                : 'text-[#7A4E64] hover:bg-[#FFF0F6]'
+            }`}
+          >
+            <Home className="h-4 w-4 shrink-0" />
+            Poções e Quartinho
+          </button>
 
-          <div className="lg:col-span-5">
-            <MedicationList
-              medications={state.medications}
-              history={state.history}
-              xpRules={state.xpRules}
-              remindersEnabled={state.remindersEnabled && notificationStatus === 'granted'}
-              onEnableReminders={handleToggleReminders}
-              onTakeMedication={handleTakeMedication}
-              onUndoMedication={handleUndoMedication}
-              onOpenSettings={handleOpenSettings}
-              dateLabel={friendlyDate}
-            />
+          <button
+            type="button"
+            onClick={() => {
+              playSoftClick(state.soundEnabled);
+              setActiveTab('hydration');
+            }}
+            className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[16px] px-3 py-2 font-display text-sm font-bold transition-all whitespace-nowrap ${
+              activeTab === 'hydration'
+                ? 'bg-gradient-to-r from-[#38BDF8] to-[#2DD4BF] text-white shadow-[0_3px_0_0_#0284C7]'
+                : 'text-[#0369A1] hover:bg-[#F0F9FF]'
+            }`}
+          >
+            <Droplets className="h-4 w-4 shrink-0" />
+            <span>Hidratação</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                activeTab === 'hydration'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-[#E0F2FE] text-[#0369A1]'
+              }`}
+            >
+              {formatLiters(state.waterMlToday)}
+            </span>
+          </button>
+        </nav>
+
+        {/* Secret Stage Pending Banner */}
+        {awaitingSecretStage && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[22px] border-2 border-[#DBC7FA] bg-gradient-to-r from-[#F6F0FF] via-[#FFF0F6] to-[#E0F2FE] px-4 py-3 shadow-sm">
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-[#5B21B6]">
+                Fase Secreta Desbloqueada (Nível 1 → Nível 2)!
+              </p>
+              <p className="text-xs font-semibold text-[#7A4E64]">
+                Complete o mini-desafio da chuva de gotinhas para subir ao Nível 2 e ganhar o Lacinho Rosa.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenSecretStage}
+              className="jelly-btn jelly-btn-lilac inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0 sm:text-sm"
+            >
+              <Sparkles className="h-4 w-4" />
+              Jogar agora
+            </button>
           </div>
-        </main>
+        )}
+
+        {/* Active Main Content */}
+        {activeTab === 'home' ? (
+          <main className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-7">
+              <TamagotchiStage
+                petName={state.petName}
+                mood={currentMood}
+                accessories={validActiveAccessories}
+                hydrationStage={hydrationStage}
+                nextPendingMed={nextPendingMed}
+                allDoneToday={allDoneToday}
+                kittensAwake={allDoneToday || hoppingKitten !== null || moodOverride === 'celebrate'}
+                shepardLoving={shepardLoving}
+                shepardKissing={shepardKissing}
+                kissesRemaining={Math.max(
+                  0,
+                  (state.xpRules.maxKissesPerDay ?? 3) - state.kissesUsedToday
+                )}
+                maxKissesPerDay={Math.max(1, state.xpRules.maxKissesPerDay ?? 3)}
+                hoppingKitten={hoppingKitten}
+                floatingRewards={floatingRewards}
+                floatingHearts={floatingHearts}
+                confetti={confetti}
+                onPetPotato={handlePetPotato}
+                onPetKitten={handlePetKitten}
+                onQuickPetAll={handleQuickPetAll}
+                onShepardKiss={handleShepardKiss}
+                onOpenWardrobe={() => setWardrobeOpen(true)}
+                statusMessage={statusMessage}
+                level={levelInfo.level}
+                hp={state.hp}
+                maxHp={state.maxHp}
+                overhealGlow={overhealGlow}
+              />
+            </div>
+
+            <div className="lg:col-span-5">
+              <MedicationList
+                medications={state.medications}
+                history={state.history}
+                xpRules={state.xpRules}
+                remindersEnabled={state.remindersEnabled && notificationStatus === 'granted'}
+                onEnableReminders={handleToggleReminders}
+                onTakeMedication={handleTakeMedication}
+                onUndoMedication={handleUndoMedication}
+                onOpenSettings={handleOpenSettings}
+                dateLabel={friendlyDate}
+              />
+            </div>
+          </main>
+        ) : (
+          <main>
+            <HydrationTab
+              petName={state.petName}
+              accessories={validActiveAccessories}
+              waterMlToday={state.waterMlToday}
+              waterLogsToday={state.waterLogsToday}
+              xpRules={state.xpRules}
+              musicPlaying={isMusicPlaying}
+              musicMode={state.musicMode}
+              secretStageCompleted={state.secretStageCompleted}
+              onAddWater={handleAddWater}
+              onUndoWater={handleUndoWater}
+              onToggleLullaby={handleToggleLullaby}
+              onOpenWaterSettings={() => handleOpenSettings('xp')}
+              onOpenSecretStage={handleOpenSecretStage}
+            />
+          </main>
+        )}
 
         {/* Clean wrapped footer — never clips on narrow viewports */}
         <footer className="mt-7 px-3 text-center text-xs font-semibold leading-relaxed text-[#7A4E64]">
@@ -1010,7 +1276,18 @@ export default function App() {
         onDeleteMedication={handleDeleteMedication}
         onSimulateNewDay={handleSimulateNewDay}
         onTestLevelUp={handleTestLevelUp}
+        onOpenSecretStage={handleOpenSecretStage}
         onRestoreDefaults={handleRestoreDefaults}
+      />
+
+      <SecretStageModal
+        open={secretStageOpen}
+        accessories={validActiveAccessories}
+        onPlayCatch={() => playGameCatch(state.soundEnabled)}
+        onPlayBump={() => playGameBump(state.soundEnabled)}
+        onWin={handleSecretStageWin}
+        onLoseOpenHydration={handleSecretStageLose}
+        onClose={() => setSecretStageOpen(false)}
       />
 
       <LevelUpModal
@@ -1019,6 +1296,13 @@ export default function App() {
         activeAccessories={validActiveAccessories}
         onClose={() => setLevelUpData(null)}
       />
+
+      {showSplash && (
+        <SplashScreen
+          onFinish={handleFinishSplash}
+          onPetSound={() => playMeow(state.soundEnabled, 0.9)}
+        />
+      )}
     </div>
   );
 }

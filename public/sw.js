@@ -1,4 +1,4 @@
-const CACHE_NAME = 'potato-care-v1';
+const CACHE_NAME = 'potato-care-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -40,35 +40,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML navigation so Vercel deploys update immediately
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)).catch(() => {});
-          return res;
-        })
-        .catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
-  // Cache-first with background fill for hashed assets & icons
+  // Network-first for same-origin files so previews & Vercel updates appear immediately (offline fallback to cache)
   event.respondWith(
-    caches.match(request).then(
-      (cached) =>
-        cached ||
-        fetch(request)
-          .then((res) => {
-            if (res.ok) {
-              const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => cached)
-    )
+    fetch(request)
+      .then((res) => {
+        if (res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(request).then((cached) => cached || (request.mode === 'navigate' ? caches.match('/index.html') : undefined)))
   );
 });
 

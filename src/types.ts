@@ -37,6 +37,8 @@ export interface XpRules {
   hpPerMed: number;
   xpPerLevelBase: number;
   xpPerLevelStep: number;
+  kissHpBonus: number;
+  maxKissesPerDay: number;
 }
 
 export interface GameState {
@@ -53,7 +55,9 @@ export interface GameState {
   xpRules: XpRules;
   history: DayHistoryEntry[];
   soundEnabled: boolean;
+  musicEnabled: boolean;
   remindersEnabled: boolean;
+  kissesUsedToday: number;
   totalMedsTakenAllTime: number;
   totalPetsGiven: number;
   activeAccessories: AccessoryId[];
@@ -70,7 +74,7 @@ export interface FloatingReward {
   id: string;
   text: string;
   subText?: string;
-  kind: 'heal' | 'bonus' | 'levelup';
+  kind: 'heal' | 'bonus' | 'levelup' | 'kiss';
   xPercent: number;
 }
 

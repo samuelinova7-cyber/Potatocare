@@ -26,6 +26,7 @@ import {
 } from './utils/gameState';
 import {
   playDayCompleteFanfare,
+  playKissSound,
   playLevelUpFanfare,
   playMeow,
   playPetPop,
@@ -34,6 +35,7 @@ import {
   playSoftClick,
   playUndo,
 } from './utils/sounds';
+import { musicEngine } from './utils/musicEngine';
 import {
   checkAndNotifyDueMedications,
   getNotificationStatus,
@@ -49,7 +51,7 @@ import { MedicationList } from './components/MedicationList';
 import { WardrobeModal } from './components/WardrobeModal';
 import { SettingsModal, type SettingsTab } from './components/SettingsModal';
 import { LevelUpModal } from './components/LevelUpModal';
-import { PWAInstallButton } from './components/PWAInstallButton';
+import { MusicButton } from './components/MusicButton';
 import type { PotatoMood } from './components/PotatoCharacter';
 import type { KittenVariant } from './components/KittenCharacter';
 import potatoAppIcon from './assets/images/potato_care_app_icon_1798548411213.jpg';
@@ -61,6 +63,9 @@ export default function App() {
   const [moodOverride, setMoodOverride] = useState<PotatoMood | null>(null);
   const [hoppingKitten, setHoppingKitten] = useState<KittenVariant | 'all' | null>(null);
   const [shepardLoving, setShepardLoving] = useState(false);
+  const [shepardKissing, setShepardKissing] = useState(false);
+  const [overhealGlow, setOverhealGlow] = useState(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>(
     'Toque na Potato ou nos gatinhos para fazer carinho!'
   );
@@ -84,12 +89,32 @@ export default function App() {
   const moodTimerRef = useRef<number | null>(null);
   const hopTimerRef = useRef<number | null>(null);
   const shepardTimerRef = useRef<number | null>(null);
+  const kissTimerRef = useRef<number | null>(null);
+  const overhealTimerRef = useRef<number | null>(null);
   const msgTimerRef = useRef<number | null>(null);
 
-  // Register PWA service worker once
+  // Register PWA service worker once & stop music cleanly on unmount
   useEffect(() => {
     registerServiceWorker();
+    return () => {
+      musicEngine.stop();
+    };
   }, []);
+
+  // Auto-resume saved music on first user gesture (respecting browser autoplay policy)
+  useEffect(() => {
+    if (!state.musicEnabled || isMusicPlaying) return;
+    const resumeOnGesture = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[data-music-btn]')) return;
+      musicEngine.start();
+      setIsMusicPlaying(true);
+    };
+    window.addEventListener('pointerdown', resumeOnGesture, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', resumeOnGesture);
+    };
+  }, [state.musicEnabled, isMusicPlaying]);
 
   // Track online/offline status gently
   useEffect(() => {
@@ -140,6 +165,8 @@ export default function App() {
       if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
       if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
       if (shepardTimerRef.current) window.clearTimeout(shepardTimerRef.current);
+      if (kissTimerRef.current) window.clearTimeout(kissTimerRef.current);
+      if (overhealTimerRef.current) window.clearTimeout(overhealTimerRef.current);
       if (msgTimerRef.current) window.clearTimeout(msgTimerRef.current);
     };
   }, []);
@@ -324,6 +351,7 @@ export default function App() {
           ) ?? null;
 
         window.setTimeout(() => {
+          musicEngine.duck(1400);
           playLevelUpFanfare(state.soundEnabled);
           spawnConfetti(32);
           setLevelUpData({
@@ -375,6 +403,7 @@ export default function App() {
     const totalXpGain = rules.xpPerMed + punctualityBonus + dailyBonus;
     const totalHpGain = rules.hpPerMed + (giveDailyBonus ? HP_DAILY_BONUS : 0);
 
+    musicEngine.duck(1250);
     playPotionChime(state.soundEnabled);
     window.setTimeout(() => playShepardCheer(state.soundEnabled), 160);
     if (giveDailyBonus) {
@@ -493,6 +522,7 @@ export default function App() {
   };
 
   const handleQuickPetAll = () => {
+    musicEngine.duck(900);
     playPetPop(state.soundEnabled);
     window.setTimeout(() => playMeow(state.soundEnabled, 0.94), 100);
     window.setTimeout(() => playShepardCheer(state.soundEnabled), 220);
@@ -504,6 +534,83 @@ export default function App() {
     spawnHearts(74, 62, 2);
     setState((prev) => ({ ...prev, totalPetsGiven: prev.totalPetsGiven + 1 }));
     setTempStatus('Carinho em grupo! Todos os gatinhos e a Potato estão radiantes!');
+  };
+
+  /** Special Shepard kiss on Potato with rainbow +HP bonus and daily limit */
+  const handleShepardKiss = () => {
+    musicEngine.duck(1200);
+    playKissSound(state.soundEnabled);
+
+    setShepardKissing(true);
+    triggerShepardLove(2400);
+    triggerMood('petted', 1250);
+    spawnShepardLoveStream();
+
+    if (kissTimerRef.current) window.clearTimeout(kissTimerRef.current);
+    kissTimerRef.current = window.setTimeout(() => {
+      setShepardKissing(false);
+    }, 1200);
+
+    const maxKisses = Math.max(1, state.xpRules.maxKissesPerDay ?? 3);
+    const hpBonus = Math.max(0, state.xpRules.kissHpBonus ?? 5);
+    const canGrantHp = state.kissesUsedToday < maxKisses && hpBonus > 0;
+
+    if (canGrantHp) {
+      const wasFull = state.hp >= state.maxHp;
+      const nextHp = Math.min(state.maxHp, state.hp + hpBonus);
+      spawnConfetti(20, 46, 52);
+      spawnFloatingReward(
+        `+${hpBonus} HP`,
+        wasFull ? 'Brilho Extra! (Overheal)' : 'Beijo do Shepard!',
+        'kiss',
+        48
+      );
+
+      if (wasFull) {
+        setOverhealGlow(true);
+        if (overhealTimerRef.current) window.clearTimeout(overhealTimerRef.current);
+        overhealTimerRef.current = window.setTimeout(() => setOverhealGlow(false), 4500);
+      }
+
+      setState((prev) => ({
+        ...prev,
+        hp: nextHp,
+        kissesUsedToday: prev.kissesUsedToday + 1,
+        totalPetsGiven: prev.totalPetsGiven + 1,
+      }));
+
+      const leftAfter = Math.max(0, maxKisses - (state.kissesUsedToday + 1));
+      setTempStatus(
+        wasFull
+          ? `Beijinho do Shepard! HP cheio com Brilho Extra! (${leftAfter}/${maxKisses} hoje)`
+          : `Beijinho do Shepard! +${hpBonus} HP colorido para a ${state.petName}! (${leftAfter}/${maxKisses} hoje)`,
+        3800
+      );
+    } else {
+      spawnHearts(42, 52, 4);
+      setState((prev) => ({
+        ...prev,
+        totalPetsGiven: prev.totalPetsGiven + 1,
+      }));
+      setTempStatus(
+        `Beijinho extra de carinho! (Bônus de HP do dia completo: 0/${maxKisses})`,
+        3600
+      );
+    }
+  };
+
+  const handleToggleMusic = () => {
+    if (isMusicPlaying) {
+      musicEngine.stop();
+      setIsMusicPlaying(false);
+      setState((prev) => ({ ...prev, musicEnabled: false }));
+      setTempStatus('Musiquinha pausada com fade-out suave.');
+    } else {
+      musicEngine.start();
+      setIsMusicPlaying(true);
+      setState((prev) => ({ ...prev, musicEnabled: true }));
+      setTempStatus('Tocando musiquinha aconchegante de caixinha de música ♪');
+    }
   };
 
   // Wardrobe accessory toggle
@@ -645,6 +752,7 @@ export default function App() {
     const nextXp = state.xp + bonusXp;
     const nextLevel = calculateLevelProgress(nextXp, state.xpRules).level;
 
+    musicEngine.duck(1400);
     playPotionChime(state.soundEnabled);
     window.setTimeout(() => playShepardCheer(state.soundEnabled), 160);
     spawnFloatingReward(`+${state.xpRules.hpPerMed} HP`, `+${bonusXp} XP (teste)`, 'bonus', 50);
@@ -716,7 +824,7 @@ export default function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <PWAInstallButton />
+            <MusicButton playing={isMusicPlaying} onToggle={handleToggleMusic} />
 
             <button
               type="button"
@@ -785,7 +893,11 @@ export default function App() {
             </div>
             <div className="mt-1.5 h-3.5 w-full overflow-hidden rounded-full border border-[#B9EBD6] bg-[#EDFAF4]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#4ADE80] to-[#2EC28B] transition-all duration-500 ease-out"
+                className={`h-full rounded-full transition-all duration-500 ease-out ${
+                  overhealGlow
+                    ? 'bg-gradient-to-r from-[#FF75A8] via-[#FFD15C] to-[#4ADE80]'
+                    : 'bg-gradient-to-r from-[#4ADE80] to-[#2EC28B]'
+                }`}
                 style={{ width: `${hpPercent}%` }}
               />
             </div>
@@ -821,6 +933,12 @@ export default function App() {
               allDoneToday={allDoneToday}
               kittensAwake={allDoneToday || hoppingKitten !== null || moodOverride === 'celebrate'}
               shepardLoving={shepardLoving}
+              shepardKissing={shepardKissing}
+              kissesRemaining={Math.max(
+                0,
+                (state.xpRules.maxKissesPerDay ?? 3) - state.kissesUsedToday
+              )}
+              maxKissesPerDay={Math.max(1, state.xpRules.maxKissesPerDay ?? 3)}
               hoppingKitten={hoppingKitten}
               floatingRewards={floatingRewards}
               floatingHearts={floatingHearts}
@@ -828,11 +946,13 @@ export default function App() {
               onPetPotato={handlePetPotato}
               onPetKitten={handlePetKitten}
               onQuickPetAll={handleQuickPetAll}
+              onShepardKiss={handleShepardKiss}
               onOpenWardrobe={() => setWardrobeOpen(true)}
               statusMessage={statusMessage}
               level={levelInfo.level}
               hp={state.hp}
               maxHp={state.maxHp}
+              overhealGlow={overhealGlow}
             />
           </div>
 

@@ -20,6 +20,8 @@ export const DEFAULT_XP_RULES: XpRules = {
   hpPerMed: 15,
   xpPerLevelBase: 100,
   xpPerLevelStep: 50,
+  kissHpBonus: 5,
+  maxKissesPerDay: 3,
 };
 
 export const HP_DAILY_BONUS = 25;
@@ -226,7 +228,9 @@ export function createInitialState(): GameState {
     xpRules: { ...DEFAULT_XP_RULES },
     history: [],
     soundEnabled: true,
+    musicEnabled: false,
     remindersEnabled: false,
+    kissesUsedToday: 0,
     totalMedsTakenAllTime: 0,
     totalPetsGiven: 0,
     activeAccessories: ['sprout'],
@@ -271,6 +275,7 @@ export function applyDailyReset(state: GameState, targetDate = getTodayKey()): G
     ...state,
     lastDate: targetDate,
     dailyBonusClaimed: false,
+    kissesUsedToday: 0,
     hp: BASE_DAILY_HP,
     streak: streakKept,
     history: updatedHistory,

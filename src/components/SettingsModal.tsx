@@ -465,6 +465,30 @@ export function SettingsModal({
                     />
                   </label>
 
+                  <label className="block text-xs font-bold text-[#7A4E64]">
+                    HP extra por beijo do Shepard
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      value={xpRules.kissHpBonus}
+                      onChange={(e) => updateRule('kissHpBonus', e.target.value, 0)}
+                      className="mt-1 w-full rounded-xl border-2 border-[#F2CEE0] bg-[#FFF9FB] px-3 py-2 text-sm font-bold text-[#D9467B] tabular-nums outline-none focus:border-[#FF70A6]"
+                    />
+                  </label>
+
+                  <label className="block text-xs font-bold text-[#7A4E64]">
+                    Limite de beijos com HP/dia
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={xpRules.maxKissesPerDay}
+                      onChange={(e) => updateRule('maxKissesPerDay', e.target.value, 1)}
+                      className="mt-1 w-full rounded-xl border-2 border-[#F2CEE0] bg-[#FFF9FB] px-3 py-2 text-sm font-bold text-[#4A2538] tabular-nums outline-none focus:border-[#F5B324]"
+                    />
+                  </label>
+
                   <div className="grid grid-cols-2 gap-2">
                     <label className="block text-xs font-bold text-[#7A4E64]">
                       Meta Nível 1

@@ -24,6 +24,9 @@ interface TamagotchiStageProps {
   allDoneToday: boolean;
   kittensAwake: boolean;
   shepardLoving: boolean;
+  shepardKissing: boolean;
+  kissesRemaining: number;
+  maxKissesPerDay: number;
   hoppingKitten: KittenVariant | 'all' | null;
   floatingRewards: FloatingReward[];
   floatingHearts: FloatingHeart[];
@@ -31,11 +34,13 @@ interface TamagotchiStageProps {
   onPetPotato: () => void;
   onPetKitten: (variant: KittenVariant, name: string) => void;
   onQuickPetAll: () => void;
+  onShepardKiss: () => void;
   onOpenWardrobe: () => void;
   statusMessage: string;
   level: number;
   hp: number;
   maxHp: number;
+  overhealGlow: boolean;
 }
 
 export function TamagotchiStage({
@@ -46,6 +51,9 @@ export function TamagotchiStage({
   allDoneToday,
   kittensAwake,
   shepardLoving,
+  shepardKissing,
+  kissesRemaining,
+  maxKissesPerDay,
   hoppingKitten,
   floatingRewards,
   floatingHearts,
@@ -53,11 +61,13 @@ export function TamagotchiStage({
   onPetPotato,
   onPetKitten,
   onQuickPetAll,
+  onShepardKiss,
   onOpenWardrobe,
   statusMessage,
   level,
   hp,
   maxHp,
+  overhealGlow,
 }: TamagotchiStageProps) {
   const [imgFailed, setImgFailed] = useState(false);
 
@@ -83,7 +93,7 @@ export function TamagotchiStage({
 
   return (
     <section className="kawaii-card overflow-hidden rounded-[28px] p-3 sm:p-4">
-      {/* Dedicated clean status strip ABOVE the scene so nothing overlaps the room or thought bubble */}
+      {/* Dedicated clean status strip ABOVE the scene */}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1.5">
         <div className="flex items-center gap-2 text-xs font-bold text-[#4A2538]">
           <span className="font-display text-[#D9467B] tabular-nums">Nível {level}</span>
@@ -94,16 +104,24 @@ export function TamagotchiStage({
             <Heart className="h-3.5 w-3.5 fill-[#2EC28B] text-[#2EC28B]" />
             HP {hp}/{maxHp}
           </span>
+          {overhealGlow && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#FFE3F0] via-[#FFF6CF] to-[#E3FCEF] px-2 py-0.5 text-[10px] font-bold text-[#9C4A76] shadow-sm">
+              <Sparkles className="h-3 w-3 text-[#F5B324]" />
+              Brilho Extra!
+            </span>
+          )}
         </div>
 
         <span className="text-[11px] font-bold text-[#7A4E64]">
-          {shepardLoving
-            ? 'Shepard está todo feliz pela Potato!'
-            : allDoneToday
-              ? 'Quartinho em festa!'
-              : nextPendingMed
-                ? `Próxima dose: ${nextPendingMed.time}`
-                : 'Tudo em dia!'}
+          {shepardKissing
+            ? 'Shepard deu um beijinho na Potato!'
+            : shepardLoving
+              ? 'Shepard está todo feliz pela Potato!'
+              : allDoneToday
+                ? 'Quartinho em festa!'
+                : nextPendingMed
+                  ? `Próxima dose: ${nextPendingMed.time}`
+                  : 'Tudo em dia!'}
         </span>
       </div>
 
@@ -170,12 +188,25 @@ export function TamagotchiStage({
         )}
 
         {/* All done joyful banner bubble */}
-        {allDoneToday && mood !== 'sleepy' && (
+        {allDoneToday && mood !== 'sleepy' && !shepardKissing && (
           <div className="pointer-events-none absolute top-[7%] left-1/2 z-20 -translate-x-1/2">
-            <div className="anim-bubble-bob flex items-center gap-1.5 rounded-full border-2 border-[#A9EAD0] bg-white/95 px-3.5 py-1.5 text-xs font-display font-bold text-[#1B825B] shadow-md whitespace-nowrap">
+            <div className="anim-bubble-bob flex items-center gap-1.5 rounded-full border-2 border-[#A9EAD0] bg-white/95 px-3.5 py-1.5 font-display text-xs font-bold text-[#1B825B] shadow-md whitespace-nowrap">
               <Sparkles className="h-3.5 w-3.5 text-[#F5B324]" />
               Todas as poções de hoje tomadas!
             </div>
+          </div>
+        )}
+
+        {/* Cute mini kiss heart popping between Shepard and Potato */}
+        {shepardKissing && (
+          <div className="pointer-events-none absolute top-[54%] left-[38%] z-30 anim-kiss-pop-heart">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="#FF5C96">
+              <path
+                d="M12 21s-7.5-4.7-9.6-9.1C.8 8.4 3 4.8 6.8 4.8c2.1 0 3.7 1.1 5.2 2.9 1.5-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.6 4.4 7.1C19.5 16.3 12 21 12 21z"
+                stroke="#FFF7D6"
+                strokeWidth="1.8"
+              />
+            </svg>
           </div>
         )}
 
@@ -245,27 +276,47 @@ export function TamagotchiStage({
           ))}
         </div>
 
-        {/* Floating RPG Rewards (+15 HP / +50 XP with Healing Cross Heart) */}
+        {/* Floating RPG Rewards (+15 HP / +50 XP OR Rainbow Prismatic Kiss +5 HP!) */}
         <div className="pointer-events-none absolute inset-0 z-40">
-          {floatingRewards.map((reward) => (
-            <div
-              key={reward.id}
-              className="anim-reward-pop absolute top-[38%] flex flex-col items-center"
-              style={{ left: `${reward.xPercent}%` }}
-            >
-              <div className="flex items-center gap-2 rounded-full border-2 border-white bg-white/95 px-3.5 py-1.5 shadow-[0_10px_22px_-4px_rgba(34,197,94,0.4)]">
-                <HealingCrossBadge size={28} />
-                <span className="font-display text-lg font-bold tracking-tight text-[#16A34A] whitespace-nowrap tabular-nums">
-                  {reward.text}
-                </span>
+          {floatingRewards.map((reward) =>
+            reward.kind === 'kiss' ? (
+              <div
+                key={reward.id}
+                className="anim-reward-pop absolute top-[34%] flex flex-col items-center"
+                style={{ left: `${reward.xPercent}%` }}
+              >
+                <div className="flex items-center gap-2 rounded-full border-2 border-[#FFE38F] bg-white/95 px-4 py-1.5 shadow-[0_10px_26px_-4px_rgba(255,110,180,0.5)]">
+                  <HealingCrossBadge size={24} />
+                  <span className="rainbow-hp-text font-display text-xl font-bold tracking-tight whitespace-nowrap tabular-nums">
+                    {reward.text}
+                  </span>
+                </div>
+                {reward.subText && (
+                  <span className="mt-1 rounded-full bg-gradient-to-r from-[#FF70A6] via-[#B185F0] to-[#F5B324] px-3 py-0.5 font-display text-[11px] font-bold text-white shadow-sm whitespace-nowrap">
+                    {reward.subText}
+                  </span>
+                )}
               </div>
-              {reward.subText && (
-                <span className="mt-1 rounded-full bg-[#FF699D] px-2.5 py-0.5 font-display text-xs font-bold text-white shadow-sm whitespace-nowrap tabular-nums">
-                  {reward.subText}
-                </span>
-              )}
-            </div>
-          ))}
+            ) : (
+              <div
+                key={reward.id}
+                className="anim-reward-pop absolute top-[38%] flex flex-col items-center"
+                style={{ left: `${reward.xPercent}%` }}
+              >
+                <div className="flex items-center gap-2 rounded-full border-2 border-white bg-white/95 px-3.5 py-1.5 shadow-[0_10px_22px_-4px_rgba(34,197,94,0.4)]">
+                  <HealingCrossBadge size={28} />
+                  <span className="font-display text-lg font-bold tracking-tight text-[#16A34A] whitespace-nowrap tabular-nums">
+                    {reward.text}
+                  </span>
+                </div>
+                {reward.subText && (
+                  <span className="mt-1 rounded-full bg-[#FF699D] px-2.5 py-0.5 font-display text-xs font-bold text-white shadow-sm whitespace-nowrap tabular-nums">
+                    {reward.subText}
+                  </span>
+                )}
+              </div>
+            )
+          )}
         </div>
 
         {/* Center Spotlight: Potato */}
@@ -280,19 +331,30 @@ export function TamagotchiStage({
         </div>
 
         {/* Companion Kittens: Shepard, Naely & Naya */}
-        {kittens.map((k) => (
-          <div key={k.variant} className={`absolute z-10 ${k.posClass}`}>
-            <KittenCharacter
-              variant={k.variant}
-              name={k.name}
-              sleeping={!kittensAwake && !(k.variant === 'shepard' && shepardLoving)}
-              hopping={isHopping(k.variant)}
-              loving={k.variant === 'shepard' && shepardLoving}
-              onClick={() => onPetKitten(k.variant, k.name)}
-              size={k.variant === 'shepard' ? 78 : 70}
-            />
-          </div>
-        ))}
+        {kittens.map((k) => {
+          const isKissMoving = k.variant === 'shepard' && shepardKissing;
+          return (
+            <div
+              key={k.variant}
+              className={`absolute ${k.posClass} ${isKissMoving ? 'z-20 anim-shepard-kiss' : 'z-10'}`}
+              style={
+                isKissMoving
+                  ? ({ '--kiss-x': 'clamp(58px, 16vw, 118px)' } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              <KittenCharacter
+                variant={k.variant}
+                name={k.name}
+                sleeping={!kittensAwake && !(k.variant === 'shepard' && (shepardLoving || shepardKissing))}
+                hopping={!isKissMoving && isHopping(k.variant)}
+                loving={k.variant === 'shepard' && (shepardLoving || shepardKissing)}
+                onClick={() => onPetKitten(k.variant, k.name)}
+                size={k.variant === 'shepard' ? 78 : 70}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* Stage Action Bar */}
@@ -306,11 +368,11 @@ export function TamagotchiStage({
           </p>
         </div>
 
-        <div className="flex w-full items-center justify-center gap-2.5 sm:w-auto sm:justify-end">
+        <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:justify-end">
           <button
             type="button"
             onClick={onOpenWardrobe}
-            className="jelly-btn jelly-btn-cream inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0 sm:flex-none"
+            className="jelly-btn jelly-btn-cream inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 sm:text-sm"
           >
             <Sparkles className="h-4 w-4 text-[#F5B324]" />
             Acessórios ({accessories.length})
@@ -318,11 +380,29 @@ export function TamagotchiStage({
 
           <button
             type="button"
+            onClick={onShepardKiss}
+            className="jelly-btn jelly-btn-kiss inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 sm:text-sm"
+            aria-label={`Beijo do Shepard (${kissesRemaining} de ${maxKissesPerDay} com bônus de HP hoje)`}
+            title={
+              kissesRemaining > 0
+                ? `Shepard dá um beijinho com HP extra! (${kissesRemaining}/${maxKissesPerDay} hoje)`
+                : 'Limite de HP extra atingido hoje, mas ainda ganha beijinho e coração!'
+            }
+          >
+            <Heart className="h-4 w-4 fill-[#FFE38F] text-[#FFE38F]" />
+            <span>Beijo</span>
+            <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
+              {kissesRemaining}/{maxKissesPerDay}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={onQuickPetAll}
-            className="jelly-btn jelly-btn-pink inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-bold whitespace-nowrap shrink-0 sm:flex-none"
+            className="jelly-btn jelly-btn-pink inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 sm:text-sm"
           >
             <Heart className="h-4 w-4 fill-white" />
-            Fazer carinho
+            Carinho
           </button>
         </div>
       </div>

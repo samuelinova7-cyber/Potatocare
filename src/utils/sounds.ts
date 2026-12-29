@@ -190,3 +190,27 @@ export function playShepardCheer(enabled = true) {
   playTone(ctx, 1318.51, 0.14, 0.28, { type: 'sine', gain: 0.1 }); // E6
   playTone(ctx, 1567.98, 0.21, 0.34, { type: 'triangle', gain: 0.06 }); // G6
 }
+
+/** Short sweet ascending pop/kiss sound for Shepard's kiss on Potato */
+export function playKissSound(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  // Cute mwah/pop swoop
+  playTone(ctx, 320, 0, 0.11, {
+    type: 'sine',
+    gain: 0.14,
+    endFreq: 980,
+    attack: 0.008,
+  });
+  playTone(ctx, 640, 0.05, 0.09, {
+    type: 'triangle',
+    gain: 0.06,
+    endFreq: 1280,
+    attack: 0.006,
+  });
+  // Gentle sparkling overtone
+  playTone(ctx, 1396.91, 0.11, 0.24, { type: 'sine', gain: 0.08 }); // F6
+  playTone(ctx, 1760.0, 0.17, 0.32, { type: 'sine', gain: 0.07 }); // A6
+}

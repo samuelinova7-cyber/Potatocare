@@ -61,7 +61,7 @@ export function LevelUpModal({
           </div>
         ) : (
           <p className="text-sm font-semibold text-[#7A4E64]">
-            A Potato, o Shepard, a Naely e o Naya estão pulando de orgulho da Nicole!
+            A Potato, o Shepard, a Naely e o Nayan estão pulando de orgulho da Nicole!
           </p>
         )}
 

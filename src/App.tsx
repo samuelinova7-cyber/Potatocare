@@ -451,7 +451,7 @@ export default function App() {
 
     setTempStatus(
       completedAllNow
-        ? `Que orgulho, ${state.playerName}! Shepard, Naely e Naya estão em festa!`
+        ? `Que orgulho, ${state.playerName}! Shepard, Naely e Nayan estão em festa!`
         : `Yay! ${target.name} tomada — Shepard mandou corações para a ${state.petName}!`,
       4400
     );
@@ -515,7 +515,7 @@ export default function App() {
       setTempStatus('Naely fez um miau doce e cheio de alegria!');
     } else {
       spawnHearts(87, 56, 3);
-      setTempStatus('Naya piscou devagar e ronronou tranquilo!');
+      setTempStatus('Nayan piscou devagar e ronronou tranquilo!');
     }
 
     setState((prev) => ({ ...prev, totalPetsGiven: prev.totalPetsGiven + 1 }));

@@ -84,7 +84,7 @@ export function TamagotchiStage({
     },
     {
       variant: 'naya',
-      name: 'Naya',
+      name: 'Nayan',
       posClass: 'right-[2%] sm:right-[5%] bottom-[14%] sm:bottom-[17%]',
     },
   ];
@@ -330,7 +330,7 @@ export function TamagotchiStage({
           />
         </div>
 
-        {/* Companion Kittens: Shepard, Naely & Naya */}
+        {/* Companion Kittens: Shepard, Naely & Nayan */}
         {kittens.map((k) => {
           const isKissMoving = k.variant === 'shepard' && shepardKissing;
           return (
@@ -361,7 +361,7 @@ export function TamagotchiStage({
       <div className="mt-3 flex flex-col items-center justify-between gap-3 px-1 sm:flex-row">
         <div className="min-w-0 text-center sm:text-left">
           <p className="font-display text-base font-bold text-[#4A2538]">
-            {petName}, Shepard, Naely e Naya
+            {petName}, Shepard, Naely e Nayan
           </p>
           <p className="text-xs font-semibold leading-relaxed text-[#7A4E64]">
             {statusMessage}

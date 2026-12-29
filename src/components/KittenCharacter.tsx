@@ -173,7 +173,7 @@ export function KittenCharacter({
           </g>
         )}
 
-        {/* Naya: balanced dual-tone soft violet/periwinkle forehead crescent */}
+        {/* Nayan: balanced dual-tone soft violet/periwinkle forehead crescent */}
         {variant === 'naya' && (
           <g opacity="0.9">
             <path

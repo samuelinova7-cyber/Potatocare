@@ -2,9 +2,9 @@ export type PeriodKey = 'manha' | 'tarde' | 'noite';
 
 export type PotionColor = 'pink' | 'lilac' | 'mint' | 'peach' | 'sky';
 
-export type AccessoryId = 'sprout' | 'bow' | 'crown' | 'scarf' | 'wings' | 'halo';
+export type AccessoryId = 'sprout' | 'bow' | 'crown' | 'scarf' | 'wings' | 'halo' | 'guitar';
 
-export type MusicMode = 'cozy' | 'lullaby';
+export type MusicMode = 'cozy' | 'acoustic' | 'lullaby';
 
 export type HydrationStage = 'dry' | 'fresh' | 'glowing' | 'radiant';
 
@@ -13,6 +13,7 @@ export interface AccessoryDef {
   levelRequired: number;
   name: string;
   description: string;
+  giftUnlocked?: boolean;
 }
 
 export interface Medication {
@@ -63,6 +64,7 @@ export interface GameState {
   soundEnabled: boolean;
   musicEnabled: boolean;
   musicMode: MusicMode;
+  musicVolume: number; // 0..1 soft multiplier
   remindersEnabled: boolean;
   kissesUsedToday: number;
   waterMlToday: number;
@@ -70,6 +72,8 @@ export interface GameState {
   secretStageCompleted: boolean;
   secretStageSeen: boolean;
   hydrationUnlocked: boolean;
+  guitarGiftClaimed: boolean;
+  guitarOnStand: boolean;
   totalMedsTakenAllTime: number;
   totalPetsGiven: number;
   activeAccessories: AccessoryId[];
@@ -98,6 +102,8 @@ export interface FloatingHeart {
   driftY?: number;
   color: string;
   size: number;
+  kind?: 'heart' | 'note';
+  glyph?: string;
 }
 
 export interface ConfettiPiece {

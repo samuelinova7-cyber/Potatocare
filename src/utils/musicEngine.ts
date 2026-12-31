@@ -1,18 +1,21 @@
 /**
- * Cozy music-box / kalimba lo-fi background music loop synthesized via Web Audio API.
- * Supports two modes:
- *  - 'cozy': warm gentle ~79 BPM background music (volume 0.12, smooth ducking)
- *  - 'lullaby': slow sleepy ~54 BPM (~0.68x tempo) with warm low-pass filter,
- *               very soft volume (0.072), and ultra-gentle ducking for bedtime.
+ * Cozy music-box, acoustic guitar & bedtime lullaby background music engine
+ * synthesized via Web Audio API.
+ * Supports three modes:
+ *  - 'cozy': warm gentle ~79 BPM music-box / kalimba loop
+ *  - 'acoustic': soft fingerpicked acoustic guitar arpeggio (~75 BPM, warm wood filter)
+ *  - 'lullaby': slow sleepy ~54 BPM (~0.68x tempo) with low-pass filter and no harsh ducking
  */
 import type { MusicMode } from '../types';
 
-const COZY_VOLUME = 0.12;
-const LULLABY_VOLUME = 0.072;
-const DUCK_VOLUME = 0.03;
+const COZY_BASE_VOLUME = 0.14;
+const ACOUSTIC_BASE_VOLUME = 0.15;
+const LULLABY_BASE_VOLUME = 0.09;
+const DUCK_RATIO = 0.25;
 const FADE_IN_SEC = 1.2;
 const FADE_OUT_SEC = 0.55;
 const COZY_STEP_MS = 380; // ~79 BPM
+const ACOUSTIC_STEP_MS = 400; // ~75 BPM relaxed acoustic strum/fingerpick
 const LULLABY_STEP_MS = 560; // ~0.68x slower for bedtime lullaby
 
 const CHORDS: { bass: number; keys: number[] }[] = [
@@ -24,6 +27,18 @@ const CHORDS: { bass: number; keys: number[] }[] = [
   { bass: 130.81, keys: [261.63, 329.63, 392.0, 466.16] }, // C7
   { bass: 174.61, keys: [349.23, 415.3, 523.25, 622.25] }, // Fm7 high
   { bass: 174.61, keys: [311.13, 415.3, 523.25, 698.46] }, // Fm9 cozy shimmer
+];
+
+// Acoustic guitar sweet folk progression in G major (warm & inviting for a singer/guitarist!)
+const ACOUSTIC_CHORDS: { bass: number; strings: number[] }[] = [
+  { bass: 196.0, strings: [246.94, 293.66, 392.0, 493.88] }, // Gmaj
+  { bass: 164.81, strings: [246.94, 293.66, 392.0, 493.88] }, // Em7
+  { bass: 130.81, strings: [196.0, 246.94, 329.63, 392.0] }, // Cmaj7
+  { bass: 146.83, strings: [220.0, 293.66, 369.99, 440.0] }, // D
+  { bass: 196.0, strings: [246.94, 293.66, 392.0, 587.33] }, // Gadd9
+  { bass: 164.81, strings: [246.94, 329.63, 392.0, 493.88] }, // Em
+  { bass: 130.81, strings: [246.94, 293.66, 329.63, 493.88] }, // Cmaj9
+  { bass: 146.83, strings: [220.0, 293.66, 369.99, 523.25] }, // D7 gentle resolve
 ];
 
 const MELODY_PATTERN: (number | null)[] = [
@@ -46,6 +61,7 @@ class CozyMusicEngine {
   private stepIndex = 0;
   private playing = false;
   private mode: MusicMode = 'cozy';
+  private volumeMultiplier = 0.78;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -58,11 +74,8 @@ class CozyMusicEngine {
       this.ctx = new AudioCtx();
       this.filterNode = this.ctx.createBiquadFilter();
       this.filterNode.type = 'lowpass';
-      this.filterNode.frequency.setValueAtTime(
-        this.mode === 'lullaby' ? 620 : 2800,
-        this.ctx.currentTime
-      );
-      this.filterNode.Q.setValueAtTime(0.7, this.ctx.currentTime);
+      this.filterNode.frequency.setValueAtTime(this.getFilterFreq(), this.ctx.currentTime);
+      this.filterNode.Q.setValueAtTime(0.75, this.ctx.currentTime);
 
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
@@ -77,21 +90,37 @@ class CozyMusicEngine {
     return this.ctx;
   }
 
+  private getFilterFreq(): number {
+    if (this.mode === 'lullaby') return 620;
+    if (this.mode === 'acoustic') return 1850;
+    return 2800;
+  }
+
   private getTargetVolume(): number {
-    return this.mode === 'lullaby' ? LULLABY_VOLUME : COZY_VOLUME;
+    const base =
+      this.mode === 'lullaby'
+        ? LULLABY_BASE_VOLUME
+        : this.mode === 'acoustic'
+          ? ACOUSTIC_BASE_VOLUME
+          : COZY_BASE_VOLUME;
+    return Math.max(0.0001, base * this.volumeMultiplier);
   }
 
   private getStepMs(): number {
-    return this.mode === 'lullaby' ? LULLABY_STEP_MS : COZY_STEP_MS;
+    if (this.mode === 'lullaby') return LULLABY_STEP_MS;
+    if (this.mode === 'acoustic') return ACOUSTIC_STEP_MS;
+    return COZY_STEP_MS;
   }
 
   private applyFilterForMode(duration = 0.7) {
     if (!this.ctx || !this.filterNode) return;
     const now = this.ctx.currentTime;
-    const freq = this.mode === 'lullaby' ? 620 : 2800;
     this.filterNode.frequency.cancelScheduledValues(now);
-    this.filterNode.frequency.setValueAtTime(this.filterNode.frequency.value, now);
-    this.filterNode.frequency.exponentialRampToValueAtTime(freq, now + duration);
+    this.filterNode.frequency.setValueAtTime(
+      Math.max(100, this.filterNode.frequency.value),
+      now
+    );
+    this.filterNode.frequency.exponentialRampToValueAtTime(this.getFilterFreq(), now + duration);
   }
 
   private playKalimbaNote(
@@ -123,6 +152,55 @@ class CozyMusicEngine {
     osc.stop(now + duration + 0.06);
   }
 
+  private playAcousticPluck(
+    freq: number,
+    gainPeak: number,
+    duration: number,
+    startOffset = 0
+  ) {
+    const ctx = this.ctx;
+    const dest = this.filterNode;
+    if (!ctx || !dest) return;
+
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const stringFilter = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.003, now + 0.012);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.08);
+
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2, now);
+
+    stringFilter.type = 'lowpass';
+    stringFilter.frequency.setValueAtTime(2100, now);
+    stringFilter.frequency.exponentialRampToValueAtTime(520, now + duration * 0.85);
+    stringFilter.Q.setValueAtTime(0.9, now);
+
+    const overtoneGain = ctx.createGain();
+    overtoneGain.gain.setValueAtTime(0.22, now);
+    overtoneGain.gain.exponentialRampToValueAtTime(0.01, now + duration * 0.5);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(stringFilter);
+    overtone.connect(overtoneGain);
+    overtoneGain.connect(stringFilter);
+    stringFilter.connect(env);
+    env.connect(dest);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + duration + 0.06);
+    overtone.stop(now + duration + 0.06);
+  }
+
   private playMusicBoxPluck(freq: number, gainPeak: number, duration: number) {
     this.playKalimbaNote(freq, gainPeak, duration, 'sine');
     if (this.mode === 'cozy') {
@@ -132,6 +210,32 @@ class CozyMusicEngine {
 
   private tick() {
     if (!this.playing || !this.ctx) return;
+
+    if (this.mode === 'acoustic') {
+      const barIndex = Math.floor(this.stepIndex / 4) % ACOUSTIC_CHORDS.length;
+      const beatInBar = this.stepIndex % 4;
+      const chord = ACOUSTIC_CHORDS[barIndex];
+
+      // Fingerpicked folk pattern: warm soft strum on beat 0, delicate arpeggio on beats 1-3
+      if (beatInBar === 0) {
+        this.playAcousticPluck(chord.bass, 0.36, 1.55, 0);
+        this.playAcousticPluck(chord.strings[0], 0.16, 1.15, 0.032);
+        this.playAcousticPluck(chord.strings[2], 0.18, 1.25, 0.064);
+      } else if (beatInBar === 1) {
+        this.playAcousticPluck(chord.strings[1], 0.22, 0.95, 0);
+      } else if (beatInBar === 2) {
+        this.playAcousticPluck(chord.bass * 1.5, 0.16, 1.0, 0);
+        this.playAcousticPluck(chord.strings[3], 0.24, 1.15, 0.028);
+      } else {
+        this.playAcousticPluck(chord.strings[2], 0.18, 0.85, 0);
+        if (barIndex % 2 === 1) {
+          this.playAcousticPluck(chord.strings[1], 0.12, 0.65, 0.19);
+        }
+      }
+
+      this.stepIndex = (this.stepIndex + 1) % (ACOUSTIC_CHORDS.length * 4);
+      return;
+    }
 
     const barIndex = Math.floor(this.stepIndex / 4) % CHORDS.length;
     const beatInBar = this.stepIndex % 4;
@@ -152,7 +256,11 @@ class CozyMusicEngine {
 
     const melFreq = MELODY_PATTERN[this.stepIndex % MELODY_PATTERN.length];
     if (melFreq) {
-      this.playMusicBoxPluck(melFreq, this.mode === 'lullaby' ? 0.19 : 0.24, 1.05 * sustainScale);
+      this.playMusicBoxPluck(
+        melFreq,
+        this.mode === 'lullaby' ? 0.19 : 0.24,
+        1.05 * sustainScale
+      );
     }
 
     this.stepIndex = (this.stepIndex + 1) % MELODY_PATTERN.length;
@@ -170,7 +278,7 @@ class CozyMusicEngine {
       const now = ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(this.getTargetVolume(), now + 0.6);
+      this.masterGain.gain.linearRampToValueAtTime(this.getTargetVolume(), now + 0.55);
       return;
     }
 
@@ -187,15 +295,28 @@ class CozyMusicEngine {
   public setMode(mode: MusicMode) {
     this.mode = mode;
     if (!this.ctx || !this.masterGain) return;
-    this.applyFilterForMode(0.8);
+    this.applyFilterForMode(0.75);
 
     if (this.playing) {
       this.restartTimer();
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-      this.masterGain.gain.linearRampToValueAtTime(this.getTargetVolume(), now + 0.65);
+      this.masterGain.gain.linearRampToValueAtTime(this.getTargetVolume(), now + 0.6);
     }
+  }
+
+  public setVolume(multiplier: number) {
+    this.volumeMultiplier = Math.min(1, Math.max(0.05, multiplier));
+    if (!this.playing || !this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
+    this.masterGain.gain.linearRampToValueAtTime(this.getTargetVolume(), now + 0.14);
+  }
+
+  public getVolume(): number {
+    return this.volumeMultiplier;
   }
 
   private restartTimer() {
@@ -226,15 +347,16 @@ class CozyMusicEngine {
     }
   }
 
-  /** Smoothly lowers cozy music to 0.03; skips harsh ducking in lullaby bedtime mode */
+  /** Smoothly lowers music during SFX; skips sudden dips in lullaby bedtime mode */
   public duck(durationMs = 1200) {
     if (!this.playing || !this.ctx || !this.masterGain) return;
-    if (this.mode === 'lullaby') return; // Gentle bedtime mode avoids sudden volume dips
+    if (this.mode === 'lullaby') return;
 
     const now = this.ctx.currentTime;
+    const duckVol = Math.max(0.0001, this.getTargetVolume() * DUCK_RATIO);
     this.masterGain.gain.cancelScheduledValues(now);
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-    this.masterGain.gain.linearRampToValueAtTime(DUCK_VOLUME, now + 0.09);
+    this.masterGain.gain.linearRampToValueAtTime(duckVol, now + 0.09);
 
     if (this.duckTimerId !== null) {
       window.clearTimeout(this.duckTimerId);

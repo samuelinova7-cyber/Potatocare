@@ -18,6 +18,7 @@ import type {
   FloatingReward,
   GameState,
   Medication,
+  MusicMode,
   XpRules,
 } from './types';
 import {
@@ -40,6 +41,8 @@ import {
   playDayCompleteFanfare,
   playGameBump,
   playGameCatch,
+  playGiftOpenSound,
+  playGuitarStrum,
   playKissSound,
   playLevelUpFanfare,
   playMeow,
@@ -71,6 +74,8 @@ import { MusicButton } from './components/MusicButton';
 import { SplashScreen } from './components/SplashScreen';
 import { SecretStageModal } from './components/SecretStageModal';
 import { HydrationTab } from './components/HydrationTab';
+import { ShepardGiftModal } from './components/ShepardGiftModal';
+import { AcousticMiniPlayer } from './components/AcousticMiniPlayer';
 import type { PotatoMood } from './components/PotatoCharacter';
 import type { KittenVariant } from './components/KittenCharacter';
 import potatoAppIcon from './assets/images/potato_care_app_icon_1798548411213.jpg';
@@ -97,6 +102,9 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState<'home' | 'hydration'>('home');
   const [secretStageOpen, setSecretStageOpen] = useState(false);
+  const [giftModalOpen, setGiftModalOpen] = useState(false);
+  const [miniPlayerOpen, setMiniPlayerOpen] = useState(false);
+  const [guitarStrumming, setGuitarStrumming] = useState(false);
   const [notificationStatus, setNotificationStatus] = useState<NotificationStatus>(() =>
     getNotificationStatus()
   );
@@ -113,6 +121,7 @@ export default function App() {
   const shepardTimerRef = useRef<number | null>(null);
   const kissTimerRef = useRef<number | null>(null);
   const overhealTimerRef = useRef<number | null>(null);
+  const guitarTimerRef = useRef<number | null>(null);
   const msgTimerRef = useRef<number | null>(null);
 
   // Register PWA service worker once & stop music cleanly on unmount
@@ -181,6 +190,11 @@ export default function App() {
     };
   }, [state.medications, state.petName, state.remindersEnabled]);
 
+  // Keep musicEngine volume synced with saved preference
+  useEffect(() => {
+    musicEngine.setVolume(state.musicVolume);
+  }, [state.musicVolume]);
+
   // Clean up timers on unmount
   useEffect(() => {
     return () => {
@@ -189,6 +203,7 @@ export default function App() {
       if (shepardTimerRef.current) window.clearTimeout(shepardTimerRef.current);
       if (kissTimerRef.current) window.clearTimeout(kissTimerRef.current);
       if (overhealTimerRef.current) window.clearTimeout(overhealTimerRef.current);
+      if (guitarTimerRef.current) window.clearTimeout(guitarTimerRef.current);
       if (msgTimerRef.current) window.clearTimeout(msgTimerRef.current);
     };
   }, []);
@@ -230,14 +245,14 @@ export default function App() {
   );
 
   const nextAccessory = useMemo(
-    () => ACCESSORIES.find((a) => a.levelRequired > levelInfo.level) ?? null,
+    () => ACCESSORIES.find((a) => !a.giftUnlocked && a.levelRequired > levelInfo.level) ?? null,
     [levelInfo.level]
   );
 
   const validActiveAccessories = useMemo(() => {
-    const unlocked = getUnlockedAccessories(levelInfo.level);
+    const unlocked = getUnlockedAccessories(levelInfo.level, state.guitarGiftClaimed);
     return state.activeAccessories.filter((id) => unlocked.includes(id));
-  }, [state.activeAccessories, levelInfo.level]);
+  }, [state.activeAccessories, levelInfo.level, state.guitarGiftClaimed]);
 
   const currentMood: PotatoMood = moodOverride
     ? moodOverride
@@ -661,13 +676,16 @@ export default function App() {
       setState((prev) => ({ ...prev, musicEnabled: false }));
       setTempStatus('Musiquinha pausada com fade-out suave.');
     } else {
+      musicEngine.setVolume(state.musicVolume);
       musicEngine.start(state.musicMode);
       setIsMusicPlaying(true);
       setState((prev) => ({ ...prev, musicEnabled: true }));
       setTempStatus(
         state.musicMode === 'lullaby'
           ? 'Tocando música lenta de dormir ♪'
-          : 'Tocando musiquinha aconchegante de caixinha de música ♪'
+          : state.musicMode === 'acoustic'
+            ? 'Tocando violãozinho acústico quentinho ♪'
+            : 'Tocando musiquinha aconchegante de caixinha de música ♪'
       );
     }
   };
@@ -679,11 +697,131 @@ export default function App() {
       setState((prev) => ({ ...prev, musicEnabled: false }));
       setTempStatus('Música de dormir pausada suavemente.');
     } else {
+      musicEngine.setVolume(state.musicVolume);
       musicEngine.start('lullaby');
       setIsMusicPlaying(true);
       setState((prev) => ({ ...prev, musicEnabled: true, musicMode: 'lullaby' }));
       setTempStatus('Modo dormir ativo: melodia bem lentinha e suave para descansar.');
     }
+  };
+
+  const handleSetMusicMode = (mode: MusicMode) => {
+    setState((prev) => ({ ...prev, musicMode: mode, musicEnabled: true }));
+    musicEngine.setVolume(state.musicVolume);
+    musicEngine.start(mode);
+    setIsMusicPlaying(true);
+    setTempStatus(
+      mode === 'acoustic'
+        ? 'Modo acústico: dedilhado de violãozinho no quartinho ♪'
+        : mode === 'lullaby'
+          ? 'Modo dormir: melodia lentinha e bem suave.'
+          : 'Modo fofinho: caixinha de música aconchegante ♪'
+    );
+  };
+
+  const handleSetMusicVolume = (volume: number) => {
+    const clamped = Math.min(1, Math.max(0.05, volume));
+    musicEngine.setVolume(clamped);
+    setState((prev) => ({ ...prev, musicVolume: clamped }));
+  };
+
+  const spawnMusicalNotes = useCallback((xPercent = 50, yPercent = 48) => {
+    const glyphs = ['♪', '♫', '♪', '♡'];
+    const colors = ['#FF5C96', '#F5B324', '#A77BE8', '#E27646'];
+    const batch: FloatingHeart[] = Array.from({ length: 5 }).map((_, i) => ({
+      id: `${Date.now()}-n-${Math.random()}-${i}`,
+      xPercent: xPercent + (Math.random() - 0.5) * 18,
+      yPercent: yPercent + (Math.random() - 0.5) * 8,
+      driftPx: (Math.random() - 0.5) * 52,
+      driftY: -66 - Math.round(Math.random() * 28),
+      color: colors[i % colors.length],
+      size: 16 + (i % 3) * 3,
+      kind: glyphs[i % glyphs.length] === '♡' ? 'heart' : 'note',
+      glyph: glyphs[i % glyphs.length],
+    }));
+    setFloatingHearts((prev) => [...prev, ...batch]);
+    window.setTimeout(() => {
+      const ids = new Set(batch.map((b) => b.id));
+      setFloatingHearts((prev) => prev.filter((item) => !ids.has(item.id)));
+    }, 1250);
+  }, []);
+
+  const handleStrumGuitar = useCallback(() => {
+    musicEngine.duck(780);
+    playGuitarStrum(state.soundEnabled);
+    setGuitarStrumming(true);
+    if (guitarTimerRef.current) window.clearTimeout(guitarTimerRef.current);
+    guitarTimerRef.current = window.setTimeout(() => setGuitarStrumming(false), 520);
+    triggerMood('petted', 720);
+    triggerShepardLove(1800);
+    spawnMusicalNotes(52, 48);
+    setTempStatus(`Acorde lindo da ${state.petName}! Shepard ficou todo encantado ♪`);
+  }, [
+    state.soundEnabled,
+    state.petName,
+    triggerMood,
+    triggerShepardLove,
+    spawnMusicalNotes,
+    setTempStatus,
+  ]);
+
+  const handleOpenGift = () => {
+    playSoftClick(state.soundEnabled);
+    setGiftModalOpen(true);
+  };
+
+  const handleClaimGuitarGift = () => {
+    setState((prev) => ({
+      ...prev,
+      guitarGiftClaimed: true,
+      guitarOnStand: false,
+      activeAccessories: Array.from(new Set([...prev.activeAccessories, 'guitar'])),
+    }));
+    spawnConfetti(30, 50, 44);
+    spawnMusicalNotes(50, 42);
+    triggerShepardLove(2800);
+    triggerMood('celebrate', 1600);
+    setTempStatus(
+      `Presentinho resgatado! A ${state.petName} ganhou um violãozinho e o suporte no quartinho!`,
+      4800
+    );
+  };
+
+  const handleToggleGuitarStand = () => {
+    if (!state.guitarGiftClaimed) return;
+    const isCurrentlyOnStand =
+      state.guitarOnStand || !state.activeAccessories.includes('guitar');
+
+    if (isCurrentlyOnStand) {
+      // Pick guitar up from stand so Potato holds it
+      playGuitarStrum(state.soundEnabled);
+      setGuitarStrumming(true);
+      if (guitarTimerRef.current) window.clearTimeout(guitarTimerRef.current);
+      guitarTimerRef.current = window.setTimeout(() => setGuitarStrumming(false), 520);
+      spawnMusicalNotes(52, 48);
+      triggerMood('petted', 680);
+      setState((prev) => ({
+        ...prev,
+        guitarOnStand: false,
+        activeAccessories: Array.from(new Set([...prev.activeAccessories, 'guitar'])),
+      }));
+      setTempStatus(`A ${state.petName} pegou o violãozinho do suporte! ♪`);
+    } else {
+      // Put guitar gently onto the stand
+      playSoftClick(state.soundEnabled);
+      setState((prev) => ({
+        ...prev,
+        guitarOnStand: true,
+        activeAccessories: prev.activeAccessories.filter((id) => id !== 'guitar'),
+      }));
+      setTempStatus('Violãozinho guardado com cuidado no suporte do quartinho!');
+    }
+  };
+
+  const handleOpenMiniPlayerFromGift = () => {
+    setGiftModalOpen(false);
+    setMiniPlayerOpen(true);
+    handleSetMusicMode('acoustic');
   };
 
   const handleAddWater = (ml: number) => {
@@ -788,6 +926,8 @@ export default function App() {
       const exists = prev.activeAccessories.includes(id);
       return {
         ...prev,
+        guitarOnStand:
+          id === 'guitar' && prev.guitarGiftClaimed ? exists : prev.guitarOnStand,
         activeAccessories: exists
           ? prev.activeAccessories.filter((item) => item !== id)
           : [...prev.activeAccessories, id],
@@ -799,8 +939,10 @@ export default function App() {
     playSoftClick(state.soundEnabled);
     setState((prev) => ({
       ...prev,
+      guitarOnStand: false,
       activeAccessories: getUnlockedAccessories(
-        calculateLevelProgress(prev.xp, prev.xpRules).level
+        calculateLevelProgress(prev.xp, prev.xpRules).level,
+        prev.guitarGiftClaimed
       ),
     }));
   };
@@ -1195,6 +1337,18 @@ export default function App() {
                 onQuickPetAll={handleQuickPetAll}
                 onShepardKiss={handleShepardKiss}
                 onOpenWardrobe={() => setWardrobeOpen(true)}
+                guitarGiftClaimed={state.guitarGiftClaimed}
+                guitarOnStand={state.guitarOnStand || !validActiveAccessories.includes('guitar')}
+                miniPlayerOpen={miniPlayerOpen}
+                musicPlaying={isMusicPlaying}
+                guitarStrumming={guitarStrumming}
+                onOpenGift={handleOpenGift}
+                onToggleMiniPlayer={() => {
+                  playSoftClick(state.soundEnabled);
+                  setMiniPlayerOpen((prev) => !prev);
+                }}
+                onStrumGuitar={handleStrumGuitar}
+                onToggleGuitarStand={handleToggleGuitarStand}
                 statusMessage={statusMessage}
                 level={levelInfo.level}
                 hp={state.hp}
@@ -1249,6 +1403,7 @@ export default function App() {
         open={wardrobeOpen}
         onClose={() => setWardrobeOpen(false)}
         level={levelInfo.level}
+        guitarGiftClaimed={state.guitarGiftClaimed}
         activeAccessories={validActiveAccessories}
         onToggleAccessory={handleToggleAccessory}
         onEquipAllUnlocked={handleEquipAllUnlocked}
@@ -1288,6 +1443,30 @@ export default function App() {
         onWin={handleSecretStageWin}
         onLoseOpenHydration={handleSecretStageLose}
         onClose={() => setSecretStageOpen(false)}
+      />
+
+      <ShepardGiftModal
+        open={giftModalOpen}
+        alreadyClaimed={state.guitarGiftClaimed}
+        accessories={validActiveAccessories}
+        onPlayOpenSound={() => playGiftOpenSound(state.soundEnabled)}
+        onClaimGift={handleClaimGuitarGift}
+        onOpenMiniPlayer={handleOpenMiniPlayerFromGift}
+        onClose={() => setGiftModalOpen(false)}
+      />
+
+      <AcousticMiniPlayer
+        open={miniPlayerOpen}
+        playing={isMusicPlaying}
+        musicMode={state.musicMode}
+        musicVolume={state.musicVolume}
+        onTogglePlay={handleToggleMusic}
+        onChangeMode={handleSetMusicMode}
+        onChangeVolume={handleSetMusicVolume}
+        onStrumSample={handleStrumGuitar}
+        guitarOnStand={state.guitarOnStand || !validActiveAccessories.includes('guitar')}
+        onToggleGuitarStand={state.guitarGiftClaimed ? handleToggleGuitarStand : undefined}
+        onClose={() => setMiniPlayerOpen(false)}
       />
 
       <LevelUpModal

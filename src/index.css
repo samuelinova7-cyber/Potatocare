@@ -637,6 +637,109 @@
   animation: rainbow-shimmer 2.2s linear infinite;
 }
 
+/* Tactile 3D Jelly Guitar & Gift Drop Buttons */
+.jelly-btn-guitar {
+  background: linear-gradient(135deg, #f9b572 0%, #f58cb4 52%, #ffd15c 100%);
+  color: #4a2538;
+  border: 2px solid #c97744;
+  box-shadow:
+    0 5px 0 0 #b86635,
+    0 8px 18px -4px rgba(245, 140, 180, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+.jelly-btn-guitar:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 0 #b86635,
+    0 12px 22px -4px rgba(245, 179, 36, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+.jelly-btn-guitar:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 0 #b86635;
+}
+
+.jelly-btn-gift {
+  background: linear-gradient(135deg, #ff7eb3 0%, #ffd15c 100%);
+  color: #4a2538;
+  border: 2px solid #d9764f;
+  box-shadow:
+    0 5px 0 0 #c95f3c,
+    0 8px 18px -4px rgba(255, 126, 179, 0.48),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+}
+.jelly-btn-gift:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+.jelly-btn-gift:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 0 #c95f3c;
+}
+
+@keyframes gift-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  20% {
+    transform: rotate(-6deg) scale(1.04);
+  }
+  40% {
+    transform: rotate(6deg) scale(1.04);
+  }
+  60% {
+    transform: rotate(-4deg) scale(1.02);
+  }
+  80% {
+    transform: rotate(4deg) scale(1.02);
+  }
+}
+
+@keyframes gift-lid-pop {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-68px) rotate(-18deg) scale(0.92);
+    opacity: 0;
+  }
+}
+
+@keyframes guitar-strum-wiggle {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  22% {
+    transform: rotate(-6deg) scale(1.06);
+  }
+  50% {
+    transform: rotate(5deg) scale(1.04);
+  }
+  78% {
+    transform: rotate(-3deg) scale(1.02);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.anim-gift-wobble {
+  animation: gift-wobble 1.6s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.anim-gift-lid-pop {
+  animation: gift-lid-pop 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.anim-guitar-strum {
+  animation: guitar-strum-wiggle 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: 50% 60%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ambient-floater,
   .anim-potato-breathe,
@@ -651,7 +754,8 @@
   .anim-music-glow,
   .anim-music-groove,
   .anim-music-ring,
-  .anim-music-particle {
+  .anim-music-particle,
+  .anim-gift-wobble {
     animation: none !important;
   }
 }

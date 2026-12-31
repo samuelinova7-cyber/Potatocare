@@ -7,6 +7,7 @@ interface WardrobeModalProps {
   open: boolean;
   onClose: () => void;
   level: number;
+  guitarGiftClaimed: boolean;
   activeAccessories: AccessoryId[];
   onToggleAccessory: (id: AccessoryId) => void;
   onEquipAllUnlocked: () => void;
@@ -16,6 +17,7 @@ export function WardrobeModal({
   open,
   onClose,
   level,
+  guitarGiftClaimed,
   activeAccessories,
   onToggleAccessory,
   onEquipAllUnlocked,
@@ -73,7 +75,9 @@ export function WardrobeModal({
         {/* List */}
         <div className="flex-1 space-y-2.5 overflow-y-auto px-5 pb-5">
           {ACCESSORIES.map((acc) => {
-            const unlocked = level >= acc.levelRequired;
+            const unlocked = acc.giftUnlocked
+              ? guitarGiftClaimed
+              : level >= acc.levelRequired;
             const equipped = activeAccessories.includes(acc.id);
 
             return (
@@ -95,8 +99,12 @@ export function WardrobeModal({
                     <span className="font-display text-sm font-bold text-[#4A2538]">
                       {acc.name}
                     </span>
-                    <span className="text-[11px] font-bold text-[#9C6BE3] tabular-nums">
-                      Nível {acc.levelRequired}
+                    <span
+                      className={`text-[11px] font-bold tabular-nums ${
+                        acc.giftUnlocked ? 'text-[#D9467B]' : 'text-[#9C6BE3]'
+                      }`}
+                    >
+                      {acc.giftUnlocked ? 'Presentinho do Shepard' : `Nível ${acc.levelRequired}`}
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-[#7A4E64]">{acc.description}</p>

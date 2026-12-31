@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, Sparkles } from 'lucide-react';
+import { Gift, Heart, Sparkles } from 'lucide-react';
 import type {
   AccessoryId,
   ConfettiPiece,
@@ -12,6 +12,8 @@ import { PotatoCharacter, type PotatoMood } from './PotatoCharacter';
 import { KittenCharacter, type KittenVariant } from './KittenCharacter';
 import { PotionIcon } from './PotionIcon';
 import { HealingCrossBadge } from './HealingCrossBadge';
+import { GuitarButton } from './GuitarButton';
+import { GuitarStand } from './GuitarStand';
 
 import roomBackdropImg from '../assets/images/kawaii_cozy_room_backdrop_1798546836917.jpg';
 
@@ -38,6 +40,15 @@ interface TamagotchiStageProps {
   onQuickPetAll: () => void;
   onShepardKiss: () => void;
   onOpenWardrobe: () => void;
+  guitarGiftClaimed: boolean;
+  guitarOnStand: boolean;
+  miniPlayerOpen: boolean;
+  musicPlaying: boolean;
+  guitarStrumming: boolean;
+  onOpenGift: () => void;
+  onToggleMiniPlayer: () => void;
+  onStrumGuitar: () => void;
+  onToggleGuitarStand: () => void;
   statusMessage: string;
   level: number;
   hp: number;
@@ -66,6 +77,15 @@ export function TamagotchiStage({
   onQuickPetAll,
   onShepardKiss,
   onOpenWardrobe,
+  guitarGiftClaimed,
+  guitarOnStand,
+  miniPlayerOpen,
+  musicPlaying,
+  guitarStrumming,
+  onOpenGift,
+  onToggleMiniPlayer,
+  onStrumGuitar,
+  onToggleGuitarStand,
   statusMessage,
   level,
   hp,
@@ -253,7 +273,7 @@ export function TamagotchiStage({
           ))}
         </div>
 
-        {/* Floating Petting & Shepard Love Hearts */}
+        {/* Floating Petting, Shepard Love Hearts & Musical Notes */}
         <div className="pointer-events-none absolute inset-0 z-30">
           {floatingHearts.map((h) => (
             <div
@@ -268,13 +288,22 @@ export function TamagotchiStage({
                 } as React.CSSProperties
               }
             >
-              <svg width={h.size} height={h.size} viewBox="0 0 24 24" fill={h.color}>
-                <path
-                  d="M12 21s-7.5-4.7-9.6-9.1C.8 8.4 3 4.8 6.8 4.8c2.1 0 3.7 1.1 5.2 2.9 1.5-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.6 4.4 7.1C19.5 16.3 12 21 12 21z"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.8"
-                />
-              </svg>
+              {h.kind === 'note' ? (
+                <span
+                  className="block font-display font-bold leading-none drop-shadow-[0_2px_4px_rgba(255,255,255,0.95)]"
+                  style={{ color: h.color, fontSize: `${h.size + 4}px` }}
+                >
+                  {h.glyph || '♪'}
+                </span>
+              ) : (
+                <svg width={h.size} height={h.size} viewBox="0 0 24 24" fill={h.color}>
+                  <path
+                    d="M12 21s-7.5-4.7-9.6-9.1C.8 8.4 3 4.8 6.8 4.8c2.1 0 3.7 1.1 5.2 2.9 1.5-1.8 3.1-2.9 5.2-2.9 3.8 0 6 3.6 4.4 7.1C19.5 16.3 12 21 12 21z"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.8"
+                  />
+                </svg>
+              )}
             </div>
           ))}
         </div>
@@ -322,12 +351,24 @@ export function TamagotchiStage({
           )}
         </div>
 
+        {/* Cozy Wooden Guitar Stand in the bedroom (shows empty or holding the guitar!) */}
+        {guitarGiftClaimed && (
+          <div className="absolute bottom-[19%] left-[21%] z-[9] sm:bottom-[21%] sm:left-[24%]">
+            <GuitarStand
+              hasGuitarOnStand={guitarOnStand || !accessories.includes('guitar')}
+              onClick={onToggleGuitarStand}
+            />
+          </div>
+        )}
+
         {/* Center Spotlight: Potato */}
         <div className="absolute bottom-[9%] left-1/2 z-10 -translate-x-1/2 sm:bottom-[10%]">
           <PotatoCharacter
             mood={mood}
             accessories={accessories}
             hydrationStage={hydrationStage}
+            guitarStrumming={guitarStrumming}
+            onStrumGuitar={onStrumGuitar}
             onClick={onPetPotato}
             size={168}
             className="h-[132px] w-[132px] sm:h-[172px] sm:w-[172px]"
@@ -373,6 +414,37 @@ export function TamagotchiStage({
         </div>
 
         <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:justify-end">
+          {/* Shepard's Gift Drop Button (glowing NOVO badge before claiming!) */}
+          <button
+            type="button"
+            onClick={onOpenGift}
+            className={`jelly-btn relative inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 sm:text-sm ${
+              guitarGiftClaimed ? 'jelly-btn-cream' : 'jelly-btn-gift anim-music-glow'
+            }`}
+            aria-label={
+              guitarGiftClaimed
+                ? 'Rever presentinho do Shepard'
+                : 'Abrir novo presentinho do Shepard!'
+            }
+          >
+            <Gift className={`h-4 w-4 ${guitarGiftClaimed ? 'text-[#D9467B]' : 'text-[#4A2538]'}`} />
+            <span>Presentinho</span>
+            {!guitarGiftClaimed && (
+              <span className="absolute -top-2 -right-2 rounded-full border border-white bg-[#FF3B7F] px-1.5 py-0.5 font-display text-[9px] font-bold tracking-wide text-white shadow-sm">
+                NOVO
+              </span>
+            )}
+          </button>
+
+          {/* Unlocked Kawaii Acoustic Guitar Mini-Player Button */}
+          {guitarGiftClaimed && (
+            <GuitarButton
+              active={miniPlayerOpen}
+              playing={musicPlaying}
+              onClick={onToggleMiniPlayer}
+            />
+          )}
+
           <button
             type="button"
             onClick={onOpenWardrobe}

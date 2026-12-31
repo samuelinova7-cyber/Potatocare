@@ -67,6 +67,13 @@ export const ACCESSORIES: AccessoryDef[] = [
     name: 'Auréola Estelar',
     description: 'Brilho dourado celestial de guardiã máxima no Nível 6.',
   },
+  {
+    id: 'guitar',
+    levelRequired: 1,
+    giftUnlocked: true,
+    name: 'Violãozinho da Potato',
+    description: 'Presentinho especial do Shepard celebrando a cantora e violonista mais linda!',
+  },
 ];
 
 export const PERIOD_LABELS: Record<PeriodKey, string> = {
@@ -178,8 +185,13 @@ export function calculateLevelProgress(
   return { level, currentLevelXp: remaining, nextLevelXp, percent };
 }
 
-export function getUnlockedAccessories(level: number): AccessoryId[] {
-  return ACCESSORIES.filter((a) => a.levelRequired <= level).map((a) => a.id);
+export function getUnlockedAccessories(
+  level: number,
+  guitarGiftClaimed = false
+): AccessoryId[] {
+  return ACCESSORIES.filter((a) =>
+    a.giftUnlocked ? guitarGiftClaimed : a.levelRequired <= level
+  ).map((a) => a.id);
 }
 
 export function createDefaultMedications(): Medication[] {
@@ -232,6 +244,7 @@ export function createInitialState(): GameState {
     soundEnabled: true,
     musicEnabled: false,
     musicMode: 'cozy',
+    musicVolume: 0.78,
     remindersEnabled: false,
     kissesUsedToday: 0,
     waterMlToday: 0,
@@ -239,6 +252,8 @@ export function createInitialState(): GameState {
     secretStageCompleted: false,
     secretStageSeen: false,
     hydrationUnlocked: false,
+    guitarGiftClaimed: false,
+    guitarOnStand: false,
     totalMedsTakenAllTime: 0,
     totalPetsGiven: 0,
     activeAccessories: ['sprout'],
@@ -327,10 +342,22 @@ export function loadState(): GameState {
       waterLogsToday: Array.isArray(parsed.waterLogsToday)
         ? parsed.waterLogsToday.filter((v): v is number => typeof v === 'number' && v > 0)
         : [],
-      musicMode: parsed.musicMode === 'lullaby' ? 'lullaby' : 'cozy',
+      musicMode:
+        parsed.musicMode === 'lullaby' || parsed.musicMode === 'acoustic'
+          ? parsed.musicMode
+          : 'cozy',
+      musicVolume:
+        typeof parsed.musicVolume === 'number' && !Number.isNaN(parsed.musicVolume)
+          ? Math.min(1, Math.max(0.05, parsed.musicVolume))
+          : 0.78,
+      guitarGiftClaimed: Boolean(parsed.guitarGiftClaimed),
+      guitarOnStand: Boolean(parsed.guitarGiftClaimed && parsed.guitarOnStand),
       activeAccessories: Array.isArray(parsed.activeAccessories)
         ? parsed.activeAccessories
-        : getUnlockedAccessories(calculateLevelProgress(parsed.xp ?? 0, xpRules).level),
+        : getUnlockedAccessories(
+            calculateLevelProgress(parsed.xp ?? 0, xpRules).level,
+            Boolean(parsed.guitarGiftClaimed)
+          ),
     };
     return applyDailyReset(merged);
   } catch {

@@ -6,6 +6,8 @@ interface PotatoCharacterProps {
   mood: PotatoMood;
   accessories: AccessoryId[];
   hydrationStage?: HydrationStage;
+  guitarStrumming?: boolean;
+  onStrumGuitar?: () => void;
   onClick?: () => void;
   size?: number;
   interactive?: boolean;
@@ -16,6 +18,8 @@ export function PotatoCharacter({
   mood,
   accessories,
   hydrationStage,
+  guitarStrumming = false,
+  onStrumGuitar,
   onClick,
   size = 190,
   interactive = true,
@@ -457,6 +461,101 @@ export function PotatoCharacter({
           <circle cx="140" cy="34" r="4" fill="#FFF3BF" stroke={stroke} strokeWidth="2.2" />
         </g>
       )}
+      {/* Special Gift: Kawaii Acoustic Guitar held lovingly by Potato */}
+      {has('guitar') && (
+        <g
+          className={guitarStrumming ? 'anim-guitar-strum' : ''}
+          style={onStrumGuitar ? { cursor: 'pointer' } : undefined}
+          onClick={
+            onStrumGuitar
+              ? (e) => {
+                  e.stopPropagation();
+                  onStrumGuitar();
+                }
+              : undefined
+          }
+        >
+          <g transform="translate(116, 158) rotate(-26)">
+            {/* Guitar neck */}
+            <rect
+              x="20"
+              y="-6"
+              width="52"
+              height="12"
+              rx="4"
+              fill="#3F2116"
+              stroke={stroke}
+              strokeWidth="2.8"
+            />
+            {/* Fret lines */}
+            <line x1="34" y1="-5" x2="34" y2="5" stroke="#D9B89C" strokeWidth="1.2" opacity="0.65" />
+            <line x1="46" y1="-5" x2="46" y2="5" stroke="#D9B89C" strokeWidth="1.2" opacity="0.65" />
+            <line x1="58" y1="-5" x2="58" y2="5" stroke="#D9B89C" strokeWidth="1.2" opacity="0.65" />
+            {/* Cute headstock */}
+            <rect
+              x="68"
+              y="-9.5"
+              width="16"
+              height="19"
+              rx="5"
+              fill="#2E160E"
+              stroke={stroke}
+              strokeWidth="2.6"
+            />
+            <circle cx="72" cy="-11" r="2.6" fill="#FFD15C" stroke={stroke} strokeWidth="1.6" />
+            <circle cx="80" cy="-11" r="2.6" fill="#FFD15C" stroke={stroke} strokeWidth="1.6" />
+            <circle cx="72" cy="11" r="2.6" fill="#FFD15C" stroke={stroke} strokeWidth="1.6" />
+            <circle cx="80" cy="11" r="2.6" fill="#FFD15C" stroke={stroke} strokeWidth="1.6" />
+
+            {/* Guitar body (upper & lower bout — rich dark walnut/mahogany wood) */}
+            <ellipse
+              cx="14"
+              cy="0"
+              rx="18"
+              ry="16.5"
+              fill="#7A442C"
+              stroke={stroke}
+              strokeWidth="3"
+            />
+            <ellipse
+              cx="-10"
+              cy="0"
+              rx="23"
+              ry="21.5"
+              fill="#5B311E"
+              stroke={stroke}
+              strokeWidth="3"
+            />
+            {/* Subtle wood grain lines */}
+            <path d="M-26 -8C-14 -11 -2 -9 10 -11" stroke="#3E1F12" strokeWidth="1.2" strokeLinecap="round" opacity="0.48" />
+            <path d="M-28 9C-14 12 0 10 14 12" stroke="#3E1F12" strokeWidth="1.2" strokeLinecap="round" opacity="0.48" />
+            {/* Soft warm varnish highlight */}
+            <ellipse cx="-14" cy="-9" rx="9" ry="4.5" fill="#A66B4E" opacity="0.52" />
+
+            {/* Rosette & tiny pink heart soundhole */}
+            <circle cx="4" cy="0" r="8.8" fill="#2A140E" stroke="#E8B97A" strokeWidth="2.2" />
+            <path
+              d="M4 3.4C4 3.4 0.5 1 0.5 -1.4C0.5 -2.8 1.6 -3.8 2.8 -3.8C3.5 -3.8 4 -3.2 4 -2.6C4.2 -3.2 4.7 -3.8 5.4 -3.8C6.6 -3.8 7.6 -2.8 7.6 -1.4C7.6 1 4 3.4 4 3.4Z"
+              fill="#FF8AB5"
+              opacity="0.9"
+            />
+
+            {/* Bridge */}
+            <rect x="-24" y="-8.5" width="5.5" height="17" rx="2.5" fill="#2E160E" stroke={stroke} strokeWidth="1.8" />
+
+            {/* Delicate strings */}
+            <line x1="-21" y1="-4.5" x2="71" y2="-4.5" stroke="#FFF4E0" strokeWidth="1" opacity="0.88" />
+            <line x1="-21" y1="-1.5" x2="71" y2="-1.5" stroke="#FFF4E0" strokeWidth="1" opacity="0.88" />
+            <line x1="-21" y1="1.5" x2="71" y2="1.5" stroke="#FFF4E0" strokeWidth="1" opacity="0.88" />
+            <line x1="-21" y1="4.5" x2="71" y2="4.5" stroke="#FFF4E0" strokeWidth="1" opacity="0.88" />
+
+            {/* Cute little pastel guitar strap edge */}
+            <path d="M-24 -16L-32 -23" stroke="#FF85B1" strokeWidth="4.2" strokeLinecap="round" />
+            {/* Tiny paw resting lightly over the guitar */}
+            <ellipse cx="-6" cy="18" rx="9" ry="7.2" fill="#F2CA95" stroke={stroke} strokeWidth="2.8" />
+          </g>
+        </g>
+      )}
     </svg>
   );
 
@@ -469,8 +568,16 @@ export function PotatoCharacter({
       type="button"
       onClick={onClick}
       className="group relative inline-flex cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-4 focus-visible:ring-[#A77BE8]/60"
-      aria-label="Fazer carinho na Potato"
-      title="Toque para fazer carinho na Potato!"
+      aria-label={
+        has('guitar')
+          ? 'Fazer carinho na Potato ou tocar o violãozinho dela'
+          : 'Fazer carinho na Potato'
+      }
+      title={
+        has('guitar')
+          ? 'Toque no violãozinho para solar notinhas, ou na Potato para fazer carinho!'
+          : 'Toque para fazer carinho na Potato!'
+      }
     >
       {svg}
     </button>

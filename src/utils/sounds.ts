@@ -254,3 +254,65 @@ export function playGameBump(enabled = true) {
   if (!ctx) return;
   playTone(ctx, 290, 0, 0.16, { type: 'triangle', gain: 0.1, endFreq: 170, attack: 0.008 });
 }
+
+/** Warm acoustic guitar chord strum (cycles through sweet cozy chords!) */
+let strumIndex = 0;
+const GUITAR_CHORDS: number[][] = [
+  [196.0, 246.94, 293.66, 392.0, 493.88], // Gmaj
+  [164.81, 246.94, 293.66, 392.0, 493.88], // Em7
+  [130.81, 196.0, 246.94, 329.63, 392.0], // Cmaj7
+  [146.83, 220.0, 293.66, 369.99, 440.0], // D
+];
+
+export function playGuitarStrum(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const chord = GUITAR_CHORDS[strumIndex % GUITAR_CHORDS.length];
+  strumIndex += 1;
+
+  chord.forEach((freq, idx) => {
+    const startOffset = idx * 0.042;
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const body = ctx.createBiquadFilter();
+    const env = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.004, now + 0.015);
+    osc.frequency.exponentialRampToValueAtTime(freq, now + 0.1);
+
+    body.type = 'lowpass';
+    body.frequency.setValueAtTime(2200, now);
+    body.frequency.exponentialRampToValueAtTime(640, now + 0.85);
+    body.Q.setValueAtTime(1.1, now);
+
+    const peak = 0.1 - idx * 0.008;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+
+    osc.connect(body);
+    body.connect(env);
+    env.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 1.22);
+  });
+}
+
+/** Sparkling unboxing chime when Shepard hands over the guitar gift */
+export function playGiftOpenSound(enabled = true) {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+  notes.forEach((freq, i) => {
+    playTone(ctx, freq, i * 0.055, 0.36, { type: 'sine', gain: 0.095 });
+    playTone(ctx, freq * 0.5, i * 0.055, 0.25, { type: 'triangle', gain: 0.05 });
+  });
+  window.setTimeout(() => playGuitarStrum(enabled), 320);
+}

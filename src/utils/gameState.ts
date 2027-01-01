@@ -22,8 +22,8 @@ export const DEFAULT_XP_RULES: XpRules = {
   xpPerLevelStep: 50,
   kissHpBonus: 5,
   maxKissesPerDay: 3,
-  waterIdealMl: 5000,
-  waterPerfectMl: 6000,
+  waterIdealMl: 4000,
+  waterPerfectMl: 4000,
 };
 
 export const HP_DAILY_BONUS = 25;
@@ -249,9 +249,11 @@ export function createInitialState(): GameState {
     kissesUsedToday: 0,
     waterMlToday: 0,
     waterLogsToday: [],
+    waterBottlesToday: [false, false, false, false],
     secretStageCompleted: false,
     secretStageSeen: false,
     hydrationUnlocked: false,
+    hydrationNoticeSeen: false,
     guitarGiftClaimed: false,
     guitarOnStand: false,
     totalMedsTakenAllTime: 0,
@@ -301,6 +303,7 @@ export function applyDailyReset(state: GameState, targetDate = getTodayKey()): G
     kissesUsedToday: 0,
     waterMlToday: 0,
     waterLogsToday: [],
+    waterBottlesToday: [false, false, false, false],
     hp: BASE_DAILY_HP,
     streak: streakKept,
     history: updatedHistory,
@@ -321,10 +324,28 @@ export function loadState(): GameState {
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw) as Partial<GameState>;
     const base = createInitialState();
+    const parsedNoticeSeen = Boolean(parsed.hydrationNoticeSeen);
     const xpRules: XpRules = {
       ...DEFAULT_XP_RULES,
       ...(parsed.xpRules ?? {}),
+      // Smoothly migrate old 5L/6L default to the new 4L (4 bottles) plan on first update view
+      ...(!parsedNoticeSeen && parsed.xpRules?.waterIdealMl === 5000
+        ? { waterIdealMl: 4000, waterPerfectMl: 4000 }
+        : {}),
     };
+    const loadedWaterMl =
+      typeof parsed.waterMlToday === 'number' && !Number.isNaN(parsed.waterMlToday)
+        ? Math.max(0, parsed.waterMlToday)
+        : 0;
+    const loadedBottles =
+      Array.isArray(parsed.waterBottlesToday) && parsed.waterBottlesToday.length === 4
+        ? parsed.waterBottlesToday.map(Boolean)
+        : Array.from({ length: 4 }, (_, i) => i < Math.min(4, Math.floor(loadedWaterMl / 1000)));
+    const syncedWaterMl =
+      Array.isArray(parsed.waterBottlesToday) && parsed.waterBottlesToday.length === 4
+        ? loadedBottles.filter(Boolean).length * 1000
+        : loadedWaterMl;
+
     const merged: GameState = {
       ...base,
       ...parsed,
@@ -335,13 +356,12 @@ export function loadState(): GameState {
           ? parsed.medications
           : base.medications,
       history: Array.isArray(parsed.history) ? parsed.history : [],
-      waterMlToday:
-        typeof parsed.waterMlToday === 'number' && !Number.isNaN(parsed.waterMlToday)
-          ? Math.max(0, parsed.waterMlToday)
-          : 0,
+      waterMlToday: syncedWaterMl,
       waterLogsToday: Array.isArray(parsed.waterLogsToday)
         ? parsed.waterLogsToday.filter((v): v is number => typeof v === 'number' && v > 0)
         : [],
+      waterBottlesToday: loadedBottles,
+      hydrationNoticeSeen: parsedNoticeSeen,
       musicMode:
         parsed.musicMode === 'lullaby' || parsed.musicMode === 'acoustic'
           ? parsed.musicMode

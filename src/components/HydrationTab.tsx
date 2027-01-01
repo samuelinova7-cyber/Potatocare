@@ -1,60 +1,70 @@
-import { Droplets, Moon, RotateCcw, Settings2, Sparkles, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Droplets, Moon, RotateCcw, Settings2, Sparkles, Sun } from 'lucide-react';
 import type { AccessoryId, MusicMode, XpRules } from '../types';
-import { formatLiters, getHydrationStage } from '../utils/gameState';
+import { getHydrationStage } from '../utils/gameState';
 import { PotatoCharacter } from './PotatoCharacter';
 import { KittenCharacter } from './KittenCharacter';
 
 interface HydrationTabProps {
   petName: string;
   accessories: AccessoryId[];
-  waterMlToday: number;
-  waterLogsToday: number[];
+  waterBottlesToday: boolean[];
   xpRules: XpRules;
   musicPlaying: boolean;
   musicMode: MusicMode;
   secretStageCompleted: boolean;
-  onAddWater: (ml: number) => void;
-  onUndoWater: () => void;
+  onToggleBottle: (index: number) => void;
+  onResetBottles: () => void;
   onToggleLullaby: () => void;
   onOpenWaterSettings: () => void;
   onOpenSecretStage: () => void;
 }
 
+const BOTTLE_LABELS = ['1ª garrafa', '2ª garrafa', '3ª garrafa', '4ª garrafa'] as const;
+
 export function HydrationTab({
   petName,
   accessories,
-  waterMlToday,
-  waterLogsToday,
+  waterBottlesToday,
   xpRules,
   musicPlaying,
   musicMode,
   secretStageCompleted,
-  onAddWater,
-  onUndoWater,
+  onToggleBottle,
+  onResetBottles,
   onToggleLullaby,
   onOpenWaterSettings,
   onOpenSecretStage,
 }: HydrationTabProps) {
-  const idealMl = Math.max(500, xpRules.waterIdealMl || 5000);
-  const perfectMl = Math.max(idealMl, xpRules.waterPerfectMl || 6000);
-  const stage = getHydrationStage(waterMlToday, idealMl);
-  const pctPerfect = Math.min(100, Math.round((waterMlToday / perfectMl) * 100));
-  const idealMarkerPct = Math.min(100, Math.round((idealMl / perfectMl) * 100));
-  const reachedIdeal = waterMlToday >= idealMl;
-  const reachedPerfect = waterMlToday >= perfectMl;
+  const [poppingIdx, setPoppingIdx] = useState<number | null>(null);
 
+  const bottles =
+    waterBottlesToday.length === 4 ? waterBottlesToday : [false, false, false, false];
+  const filledCount = bottles.filter(Boolean).length;
+  const totalMl = filledCount * 1000;
+  const goalMl = Math.max(4000, xpRules.waterIdealMl || 4000);
+  const progressPct = filledCount * 25; // Exact 25% steps: 0, 25, 50, 75, 100
+  const allDone = filledCount === 4;
+  const stage = getHydrationStage(totalMl, 4000);
   const isLullabyActive = musicPlaying && musicMode === 'lullaby';
 
-  const stageTitle =
-    stage === 'radiant'
-      ? reachedPerfect
-        ? `${petName} está com hidratação perfeita!`
-        : `${petName} atingiu a Meta Ideal!`
-      : stage === 'glowing'
-        ? `${petName} está brilhando em azul-celeste!`
-        : stage === 'fresh'
-          ? 'O brotinho já está ficando mais viçoso!'
-          : `${petName} quer um golinho de água!`;
+  const stageTitle = allDone
+    ? `${petName} completou os 4 L hoje! Maravilhosa!`
+    : filledCount === 3
+      ? `${petName} está radiante! Falta só 1 garrafinha!`
+      : filledCount === 2
+        ? 'Metade do caminho! O brotinho está viçoso e brilhando!'
+        : filledCount === 1
+          ? 'Ótimo começo! Primeira garrafinha garantida!'
+          : `${petName} está esperando a primeira garrafinha do dia!`;
+
+  const handleBottleClick = (index: number) => {
+    setPoppingIdx(index);
+    window.setTimeout(() => {
+      setPoppingIdx((curr) => (curr === index ? null : curr));
+    }, 450);
+    onToggleBottle(index);
+  };
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
@@ -103,6 +113,11 @@ export function HydrationTab({
               <Sparkles className="h-6 w-6 text-[#2DD4BF]" />
             </div>
           )}
+          {allDone && (
+            <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-full border-2 border-[#A7F3D0] bg-white/95 px-3.5 py-1 font-display text-xs font-bold text-[#047857] shadow-sm whitespace-nowrap">
+              ✨ 4/4 Garrafinhas · 100% Hidratada!
+            </div>
+          )}
 
           {/* Squad cheering around Potato */}
           <div className="relative z-10 flex w-full items-end justify-center gap-1 sm:gap-4">
@@ -110,13 +125,13 @@ export function HydrationTab({
               variant="shepard"
               name="Shepard"
               sleeping={stage === 'dry'}
-              hopping={reachedIdeal}
-              loving={reachedIdeal || stage === 'glowing'}
+              hopping={allDone}
+              loving={allDone || stage === 'glowing'}
               onClick={() => {}}
               size={72}
             />
             <PotatoCharacter
-              mood={reachedIdeal ? 'radiant' : stage === 'dry' ? 'sleepy' : 'happy'}
+              mood={allDone ? 'radiant' : stage === 'dry' ? 'sleepy' : 'happy'}
               accessories={accessories}
               hydrationStage={stage}
               interactive={false}
@@ -127,7 +142,7 @@ export function HydrationTab({
                 variant="naely"
                 name="Naely"
                 sleeping={stage === 'dry'}
-                hopping={reachedIdeal}
+                hopping={allDone}
                 onClick={() => {}}
                 size={62}
               />
@@ -135,7 +150,7 @@ export function HydrationTab({
                 variant="naya"
                 name="Nayan"
                 sleeping={stage === 'dry'}
-                hopping={reachedIdeal}
+                hopping={allDone}
                 onClick={() => {}}
                 size={62}
               />
@@ -177,82 +192,272 @@ export function HydrationTab({
         </div>
       </section>
 
-      {/* Right: Water Controls, Progress, Info Card & Secret Stage Shortcut */}
+      {/* Right: 4 Kawaii 1L Bottles, 25%-step Progress, Info Card & Secret Stage */}
       <div className="flex flex-col gap-4 lg:col-span-5">
         <section className="kawaii-card rounded-[28px] p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-display text-base font-bold text-[#0369A1]">
               <Droplets className="h-5 w-5 fill-[#38BDF8] text-[#0284C7]" />
-              Água de Hoje
+              Meta Diária: 4 L
             </span>
-            <span className="font-display text-xl font-bold text-[#4A2538] tabular-nums">
-              {formatLiters(waterMlToday)}
+            <span className="font-display text-lg font-bold text-[#4A2538] tabular-nums">
+              {filledCount}/4 · {progressPct}%
             </span>
           </div>
 
-          {/* Progress bar with Ideal marker */}
+          {/* Stepped 25% Progress Bar */}
           <div className="relative mt-3 h-5 w-full overflow-hidden rounded-full border-2 border-[#BAE6FD] bg-[#F0F9FF]">
             <div
               className="h-full rounded-full transition-all duration-500 ease-out"
               style={{
-                width: `${pctPerfect}%`,
-                background: reachedPerfect
+                width: `${progressPct}%`,
+                background: allDone
                   ? 'linear-gradient(90deg, #38BDF8 0%, #2DD4BF 55%, #FFD15C 100%)'
                   : 'linear-gradient(90deg, #7DD3FC 0%, #38BDF8 55%, #2DD4BF 100%)',
               }}
             />
-            <span
-              className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[#0284C7]/70"
-              style={{ left: `${idealMarkerPct}%` }}
-              title={`Meta Ideal: ${formatLiters(idealMl)}`}
-            />
+            {[25, 50, 75].map((mark) => (
+              <span
+                key={mark}
+                className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white/80"
+                style={{ left: `${mark}%` }}
+                aria-hidden="true"
+              />
+            ))}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#7A4E64] tabular-nums">
-            <span>Meta Ideal: {formatLiters(idealMl)}</span>
-            <span>Meta Perfeita: {formatLiters(perfectMl)}</span>
+          <p className="mt-2 text-center text-[11px] font-bold text-[#0369A1] tabular-nums">
+            {totalMl / 1000} L de {Math.max(4, Math.round(goalMl / 1000))} L · toque em cada garrafinha para marcar ou desfazer
+          </p>
+
+          {/* 4 Interactive Kawaii 1 L Water Bottles */}
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            {bottles.map((filled, idx) => {
+              const isPopping = poppingIdx === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleBottleClick(idx)}
+                  aria-pressed={filled}
+                  aria-label={`${BOTTLE_LABELS[idx]} (1 litro): ${
+                    filled ? 'tomada. Toque para desfazer.' : 'pendente. Toque para marcar como tomada.'
+                  }`}
+                  className={`group relative flex flex-col items-center rounded-[22px] border-2 px-2 py-3 transition-all duration-200 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#38BDF8]/50 ${
+                    filled
+                      ? 'border-[#38BDF8] bg-gradient-to-b from-[#E0F2FE] via-[#ECFEFF] to-[#FFFDF4] shadow-[0_6px_0_0_#7DD3FC]'
+                      : 'border-[#DCEEF8] bg-[#F8FCFF] shadow-[0_4px_0_0_#DCEEF8] hover:border-[#7DD3FC] hover:bg-[#F0F9FF]'
+                  } active:translate-y-1 ${isPopping ? 'anim-bottle-pop' : ''}`}
+                >
+                  {/* Completed seal + sparkles */}
+                  {filled && (
+                    <>
+                      <span
+                        className="pointer-events-none absolute top-2 left-2 anim-twinkle text-xs text-[#F5B324]"
+                        aria-hidden="true"
+                      >
+                        ✦
+                      </span>
+                      <span
+                        className="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#2EC28B] text-white shadow-sm"
+                        aria-hidden="true"
+                      >
+                        <Check className="h-3.5 w-3.5 stroke-[3.2]" />
+                      </span>
+                    </>
+                  )}
+
+                  {/* Cute Pastel Kawaii 1L Bottle SVG */}
+                  <svg
+                    width="64"
+                    height="82"
+                    viewBox="0 0 72 92"
+                    fill="none"
+                    className="select-none transition-transform duration-200 group-hover:scale-105"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <clipPath id={`bottleClip-${idx}`}>
+                        <rect x="14" y="24" width="44" height="60" rx="16" />
+                      </clipPath>
+                      <linearGradient id={`aquaGrad-${idx}`} x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#7DD3FC" />
+                        <stop offset="52%" stopColor="#38BDF8" />
+                        <stop offset="100%" stopColor="#14B8A6" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Cap */}
+                    <rect
+                      x="25"
+                      y="6"
+                      width="22"
+                      height="10"
+                      rx="4"
+                      fill={filled ? '#FF8AB5' : '#D5E5F0'}
+                      stroke="#522B3E"
+                      strokeWidth="2.8"
+                    />
+                    {/* Bottle neck collar */}
+                    <rect
+                      x="23"
+                      y="15"
+                      width="26"
+                      height="9"
+                      rx="4"
+                      fill={filled ? '#FFE3F0' : '#FFFFFF'}
+                      stroke="#522B3E"
+                      strokeWidth="2.6"
+                    />
+
+                    {/* Main glass body background */}
+                    <rect
+                      x="14"
+                      y="24"
+                      width="44"
+                      height="60"
+                      rx="16"
+                      fill="#FFFFFF"
+                      stroke="#522B3E"
+                      strokeWidth="3"
+                    />
+
+                    {/* Rising sky-blue / turquoise water fill clipped inside bottle */}
+                    <g clipPath={`url(#bottleClip-${idx})`}>
+                      <rect
+                        x="14"
+                        y={filled ? 28 : 86}
+                        width="44"
+                        height={filled ? 58 : 0}
+                        fill={`url(#aquaGrad-${idx})`}
+                        style={{ transition: 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                      />
+                      {filled && (
+                        <>
+                          {/* Top shimmer wave */}
+                          <ellipse cx="36" cy="29" rx="22" ry="4" fill="#BAE6FD" opacity="0.88" />
+                          {/* Animated tiny bubbles */}
+                          <circle
+                            cx="25"
+                            cy="68"
+                            r="3"
+                            fill="#FFFFFF"
+                            opacity="0.72"
+                            className="anim-water-bubble"
+                            style={{ '--bdur': '2.1s', '--bdelay': `${idx * -0.4}s` } as React.CSSProperties}
+                          />
+                          <circle
+                            cx="46"
+                            cy="62"
+                            r="2.4"
+                            fill="#FFFFFF"
+                            opacity="0.72"
+                            className="anim-water-bubble"
+                            style={{ '--bdur': '1.9s', '--bdelay': `${idx * -0.7}s` } as React.CSSProperties}
+                          />
+                          <circle
+                            cx="34"
+                            cy="74"
+                            r="2"
+                            fill="#E0F2FE"
+                            opacity="0.8"
+                            className="anim-water-bubble"
+                            style={{ '--bdur': '2.4s', '--bdelay': `${idx * -0.2}s` } as React.CSSProperties}
+                          />
+                        </>
+                      )}
+                    </g>
+
+                    {/* Subtle measurement lines on empty bottle */}
+                    {!filled && (
+                      <g stroke="#B8D4E6" strokeWidth="2" strokeLinecap="round">
+                        <line x1="20" y1="42" x2="27" y2="42" />
+                        <line x1="20" y1="54" x2="31" y2="54" />
+                        <line x1="20" y1="66" x2="27" y2="66" />
+                      </g>
+                    )}
+
+                    {/* Cute kawaii face inside bottle */}
+                    {filled ? (
+                      <g>
+                        <path
+                          d="M27 52C28.5 48.5 31.5 48.5 33 52"
+                          stroke="#114059"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M39 52C40.5 48.5 43.5 48.5 45 52"
+                          stroke="#114059"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d="M33 58C34.5 60.5 37.5 60.5 39 58"
+                          stroke="#114059"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                        <ellipse cx="24" cy="56" rx="3.2" ry="1.8" fill="#FF9EC2" opacity="0.72" />
+                        <ellipse cx="48" cy="56" rx="3.2" ry="1.8" fill="#FF9EC2" opacity="0.72" />
+                      </g>
+                    ) : (
+                      <g opacity="0.5">
+                        <circle cx="30" cy="53" r="2.2" fill="#7A9CB3" />
+                        <circle cx="42" cy="53" r="2.2" fill="#7A9CB3" />
+                        <path
+                          d="M33.5 58.5C34.8 59.8 37.2 59.8 38.5 58.5"
+                          stroke="#7A9CB3"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    )}
+
+                    {/* Glossy vertical bottle shine */}
+                    <path
+                      d="M21 32V68"
+                      stroke="#FFFFFF"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      opacity="0.75"
+                    />
+                  </svg>
+
+                  <span
+                    className={`mt-1 font-display text-xs font-bold ${
+                      filled ? 'text-[#0284C7]' : 'text-[#7A4E64]'
+                    }`}
+                  >
+                    {BOTTLE_LABELS[idx]} · 1 L
+                  </span>
+                  <span
+                    className={`mt-0.5 text-[11px] font-bold ${
+                      filled ? 'text-[#1B8C62]' : 'text-[#8DA8BA]'
+                    }`}
+                  >
+                    {filled ? 'Tomada! (+25%)' : 'Toque p/ marcar'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Quick Add Water Buttons */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          {filledCount > 0 && (
             <button
               type="button"
-              onClick={() => onAddWater(250)}
-              className="jelly-btn jelly-btn-cream min-h-[46px] rounded-2xl px-2 py-2 text-xs font-bold text-[#0369A1] sm:text-sm"
-            >
-              +250 ml
-            </button>
-            <button
-              type="button"
-              onClick={() => onAddWater(500)}
-              className="jelly-btn jelly-btn-cream min-h-[46px] rounded-2xl px-2 py-2 text-xs font-bold text-[#0369A1] sm:text-sm"
-            >
-              +500 ml
-            </button>
-            <button
-              type="button"
-              onClick={() => onAddWater(1000)}
-              className="jelly-btn jelly-btn-mint min-h-[46px] rounded-2xl px-2 py-2 text-xs font-bold sm:text-sm"
-            >
-              +1 L
-            </button>
-          </div>
-
-          {waterLogsToday.length > 0 && (
-            <button
-              type="button"
-              onClick={onUndoWater}
-              className="jelly-btn jelly-btn-cream mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl px-4 py-1.5 text-xs font-bold text-[#7A4E64]"
+              onClick={onResetBottles}
+              className="jelly-btn jelly-btn-cream mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-2xl px-4 py-1.5 text-xs font-bold text-[#7A4E64]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Desfazer último registro (+{formatLiters(waterLogsToday[waterLogsToday.length - 1])})
+              Limpar garrafinhas de hoje
             </button>
           )}
 
           {/* Discreet Medical Adjustment Disclaimer */}
           <p className="mt-3 rounded-xl bg-[#F0F9FF] px-3 py-2 text-[11px] font-semibold leading-relaxed text-[#4C6E85]">
-            Metas iniciais de referência ({formatLiters(idealMl)} / {formatLiters(perfectMl)}).
-            Ajuste livremente conforme sua rotina ou orientação médica.
+            Meta ajustada para 4 garrafinhas de 1 L (4 L/dia). Você pode ajustar conforme sua rotina
+            ou orientação médica em Metas.
           </p>
         </section>
 

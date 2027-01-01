@@ -69,9 +69,11 @@ export interface GameState {
   kissesUsedToday: number;
   waterMlToday: number;
   waterLogsToday: number[];
+  waterBottlesToday: boolean[];
   secretStageCompleted: boolean;
   secretStageSeen: boolean;
   hydrationUnlocked: boolean;
+  hydrationNoticeSeen: boolean;
   guitarGiftClaimed: boolean;
   guitarOnStand: boolean;
   totalMedsTakenAllTime: number;

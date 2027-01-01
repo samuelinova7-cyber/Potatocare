@@ -28,7 +28,6 @@ import {
   calculateLevelProgress,
   createDefaultMedications,
   formatFriendlyDate,
-  formatLiters,
   getCurrentTimeHHMM,
   getHydrationStage,
   getTodayKey,
@@ -76,6 +75,7 @@ import { SecretStageModal } from './components/SecretStageModal';
 import { HydrationTab } from './components/HydrationTab';
 import { ShepardGiftModal } from './components/ShepardGiftModal';
 import { AcousticMiniPlayer } from './components/AcousticMiniPlayer';
+import { ShepardHydrationNotice } from './components/ShepardHydrationNotice';
 import type { PotatoMood } from './components/PotatoCharacter';
 import type { KittenVariant } from './components/KittenCharacter';
 import potatoAppIcon from './assets/images/potato_care_app_icon_1798548411213.jpg';
@@ -229,9 +229,14 @@ export default function App() {
     return rawLevelInfo;
   }, [awaitingSecretStage, rawLevelInfo, state.xpRules.xpPerLevelBase]);
 
+  const filledBottlesCount = useMemo(
+    () => state.waterBottlesToday.filter(Boolean).length,
+    [state.waterBottlesToday]
+  );
+
   const hydrationStage = useMemo(
-    () => getHydrationStage(state.waterMlToday, state.xpRules.waterIdealMl),
-    [state.waterMlToday, state.xpRules.waterIdealMl]
+    () => getHydrationStage(filledBottlesCount * 1000, 4000),
+    [filledBottlesCount]
   );
 
   const nextPendingMed = useMemo(
@@ -824,43 +829,70 @@ export default function App() {
     handleSetMusicMode('acoustic');
   };
 
-  const handleAddWater = (ml: number) => {
-    musicEngine.duck(650);
-    playWaterSplash(state.soundEnabled);
-    const nextTotal = state.waterMlToday + ml;
-    const idealMl = Math.max(500, state.xpRules.waterIdealMl || 5000);
-    const perfectMl = Math.max(idealMl, state.xpRules.waterPerfectMl || 6000);
+  const handleToggleWaterBottle = (index: number) => {
+    const current =
+      state.waterBottlesToday.length === 4
+        ? [...state.waterBottlesToday]
+        : [false, false, false, false];
+    const willFill = !current[index];
+    current[index] = willFill;
+    const filledCount = current.filter(Boolean).length;
+    const nextTotalMl = filledCount * 1000;
 
     setState((prev) => ({
       ...prev,
-      waterMlToday: prev.waterMlToday + ml,
-      waterLogsToday: [...prev.waterLogsToday, ml],
+      waterBottlesToday: current,
+      waterMlToday: nextTotalMl,
+      waterLogsToday: willFill
+        ? [...prev.waterLogsToday, 1000]
+        : prev.waterLogsToday.slice(0, -1),
     }));
 
-    if (nextTotal >= perfectMl && state.waterMlToday < perfectMl) {
-      spawnConfetti(28);
-      setTempStatus(`Incrível, ${state.playerName}! Meta Perfeita de ${formatLiters(perfectMl)} atingida!`, 4600);
-    } else if (nextTotal >= idealMl && state.waterMlToday < idealMl) {
-      spawnConfetti(22);
-      setTempStatus(`Uau! Meta Ideal de ${formatLiters(idealMl)} batida! A Potato está radiante!`, 4400);
+    if (willFill) {
+      musicEngine.duck(650);
+      playWaterSplash(state.soundEnabled);
+      if (filledCount === 4) {
+        spawnConfetti(30);
+        triggerMood('celebrate', 1600);
+        triggerKittenHop('all', 900);
+        triggerShepardLove(2600);
+        setTempStatus(
+          `Incrível, ${state.playerName}! 4/4 garrafinhas (100% · 4 L)! A ${state.petName} está radiante!`,
+          4800
+        );
+      } else {
+        setTempStatus(
+          `Garrafinha ${index + 1} tomada! Progresso: ${filledCount}/4 (${filledCount * 25}%).`
+        );
+      }
     } else {
-      setTempStatus(`+${formatLiters(ml)} de água registrados! Total hoje: ${formatLiters(nextTotal)}.`);
+      playUndo(state.soundEnabled);
+      setTempStatus(
+        `Marcação da garrafinha ${index + 1} desfeita (${filledCount}/4 · ${filledCount * 25}%).`
+      );
     }
   };
 
-  const handleUndoWater = () => {
-    if (state.waterLogsToday.length === 0) return;
+  const handleResetWaterBottles = () => {
     playUndo(state.soundEnabled);
-    setState((prev) => {
-      if (prev.waterLogsToday.length === 0) return prev;
-      const last = prev.waterLogsToday[prev.waterLogsToday.length - 1];
-      return {
-        ...prev,
-        waterMlToday: Math.max(0, prev.waterMlToday - last),
-        waterLogsToday: prev.waterLogsToday.slice(0, -1),
-      };
-    });
-    setTempStatus('Último registro de água desfeito.');
+    setState((prev) => ({
+      ...prev,
+      waterBottlesToday: [false, false, false, false],
+      waterMlToday: 0,
+      waterLogsToday: [],
+    }));
+    setTempStatus('Garrafinhas de hoje limpas para começar de novo.');
+  };
+
+  const handleViewHydrationFromNotice = () => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => ({ ...prev, hydrationNoticeSeen: true }));
+    setActiveTab('hydration');
+  };
+
+  const handleDismissHydrationNotice = () => {
+    playSoftClick(state.soundEnabled);
+    setState((prev) => ({ ...prev, hydrationNoticeSeen: true }));
   };
 
   const handleOpenSecretStage = () => {
@@ -1282,7 +1314,7 @@ export default function App() {
                   : 'bg-[#E0F2FE] text-[#0369A1]'
               }`}
             >
-              {formatLiters(state.waterMlToday)}
+              {filledBottlesCount}/4
             </span>
           </button>
         </nav>
@@ -1376,14 +1408,13 @@ export default function App() {
             <HydrationTab
               petName={state.petName}
               accessories={validActiveAccessories}
-              waterMlToday={state.waterMlToday}
-              waterLogsToday={state.waterLogsToday}
+              waterBottlesToday={state.waterBottlesToday}
               xpRules={state.xpRules}
               musicPlaying={isMusicPlaying}
               musicMode={state.musicMode}
               secretStageCompleted={state.secretStageCompleted}
-              onAddWater={handleAddWater}
-              onUndoWater={handleUndoWater}
+              onToggleBottle={handleToggleWaterBottle}
+              onResetBottles={handleResetWaterBottles}
               onToggleLullaby={handleToggleLullaby}
               onOpenWaterSettings={() => handleOpenSettings('xp')}
               onOpenSecretStage={handleOpenSecretStage}
@@ -1474,6 +1505,21 @@ export default function App() {
         unlockedAccessory={levelUpData?.accessory ?? null}
         activeAccessories={validActiveAccessories}
         onClose={() => setLevelUpData(null)}
+      />
+
+      <ShepardHydrationNotice
+        visible={
+          !showSplash &&
+          !state.hydrationNoticeSeen &&
+          !secretStageOpen &&
+          !giftModalOpen &&
+          !settingsOpen &&
+          !wardrobeOpen &&
+          !miniPlayerOpen
+        }
+        onViewNow={handleViewHydrationFromNotice}
+        onDismiss={handleDismissHydrationNotice}
+        onPetShepard={() => playMeow(state.soundEnabled, 0.9)}
       />
 
       {showSplash && (
